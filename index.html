@@ -6751,6 +6751,9 @@ function callMark(id,kind){
   callSave(id,{state:kind,by:callMyName()||'（名前不明）',at:t});
 }
 function callTelLink(tel){return 'tel:'+String(tel||'').replace(/[^0-9+]/g,'');}
+// 架電リストの検索欄：日本語の変換中は検索・描き直しをしない。変換が終わったら検索する（11/30 森下さん「れんで勝手に検索される」）
+document.addEventListener('compositionstart',function(e){if(e.target&&e.target.id==='kd-q'){window._clComp=1;clearTimeout(window._clq);}},true);
+document.addEventListener('compositionend',function(e){if(e.target&&e.target.id==='kd-q'){window._clComp=0;e.target.dispatchEvent(new Event('input'));}},true);
 function callRender(opt){
   opt=opt||{};
   var root=document.getElementById('call-root');if(!root)return;
@@ -6805,7 +6808,7 @@ function callRender(opt){
     '<details class="kd-progwrap"'+((callF.progOpen===undefined?innerWidth>700:callF.progOpen)?' open':'')+' ontoggle="callF.progOpen=this.open"><summary>👥 みんなの進み具合（押して開く）</summary><div class="kd-mem">'+chips+'</div></details>'+
     '<div class="kd-ctl"><select onchange="callF.state=this.value;callRender()">'+
       [['','すべての状態'],['notdone','⬜📵 まだ話せていない（まだ＋不在）'],['todo','⬜ まだかけていない'],['absent','📵 不在・かけ直し'],['done','✅ かけた'],['noans','❓ 出欠の回答がまだ（催促する人）']].map(function(o){return '<option value="'+o[0]+'"'+(callF.state===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+
-    '</select><input id="kd-q" placeholder="🔍 会社名・お名前・業種で探す" value="'+esc(callF.q)+'" oncompositionstart="window._clComp=1;clearTimeout(window._clq)" oncompositionend="window._clComp=0;this.dispatchEvent(new Event(\'input\'))" oninput="if(event.isComposing||window._clComp)return;callF.q=this.value;clearTimeout(window._clq);window._clq=setTimeout(function(){if(window._clComp)return;var p=document.getElementById(\'kd-q\');var pos=p?p.selectionStart:0;document.activeElement&&document.activeElement.blur();callRender();var n=document.getElementById(\'kd-q\');if(n){n.focus();n.setSelectionRange(pos,pos);}},350)"></div>'+
+    '</select><input id="kd-q" placeholder="🔍 会社名・お名前・業種で探す" value="'+esc(callF.q)+'" oninput="if(event.isComposing||window._clComp)return;callF.q=this.value;clearTimeout(window._clq);window._clq=setTimeout(function(){if(window._clComp)return;var p=document.getElementById(\'kd-q\');var pos=p?p.selectionStart:0;document.activeElement&&document.activeElement.blur();callRender();var n=document.getElementById(\'kd-q\');if(n){n.focus();n.setSelectionRange(pos,pos);}},350)"></div>'+
     '<div class="kd-sub" style="margin-top:6px">'+(me?'あなた（'+esc(me)+'）の担当は⭐。':'ログインの名前（'+esc(callMyName()||'不明')+'）が委員会メンバーと一致しないため、全員を表示しています。')+' 表示中 '+list.length+'人</div></div>';
   // 架電する人ごとにまとめて並べる（自分 → メンバー表の順）。見出しに残りの人数を出す
   var order=function(m){if(m===me)return -1;var i=CALL_MEMBERS.indexOf(m);return i<0?999:i;};
