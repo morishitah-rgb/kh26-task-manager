@@ -6773,7 +6773,7 @@ function callAnsRender(root,rows){
     return true;
   });
   var chip=function(k,label,n){return '<button class="'+(ansF.k===k?'on':'')+'" onclick="ansF.k=\''+k+'\';callRender()">'+label+' <b>'+n+'</b></button>';};
-  var head='<div class="kd-head">'+callRoundSw(rows)+qrReviewHtml()+
+  var head='<div class="kd-head">'+callRoundSw(rows)+qrReviewHtml(true)+
     '<h2>✅ 回答があった人<small style="font-size:.65rem;color:#999;font-weight:400;margin-left:8px">画面の版 12/5</small></h2>'+
     '<p class="kd-lead">QRコードか電話で、出欠の回答があった人の一覧です（電話で聞いた「変更出欠」があれば、そちらを出しています）。押すとその人のカードを開きます。</p>'+
     '<div class="ka-sum"><span>回答 <b>'+all.length+'</b> 人</span><span class="g">🎤 本編に出席 <b>'+(cnt.both+cnt.main)+'</b></span><span class="g">🍻 懇親会に出席 <b>'+(cnt.both+cnt.party)+'</b></span><span class="r">❌ 欠席 <b>'+cnt.abs+'</b></span>'+(cnt.two?'<span class="y">👥 2名希望 <b>'+cnt.two+'</b>（人数に入れていません）</span>':'')+'</div>'+
@@ -7026,10 +7026,10 @@ function qrDecide(key,d){
   var now=new Date();
   fbDB.ref('kh2027_review/'+key).update({d:d,by:callMyName()||'（名前不明）',at:(now.getMonth()+1)+'/'+now.getDate()+' '+now.getHours()+':'+String(now.getMinutes()).padStart(2,'0')}).then(function(){showToast('✓ 保存しました');});
 }
-function qrReviewHtml(){
+function qrReviewHtml(closed){
   if(!QR_REVIEW.length)return '';
   var und=QR_REVIEW.filter(function(x){return !(QR_DEC[x.r._k+'_'+x.kind]||{}).d;}).length;
-  var h='<details class="qr-rev"'+(und?' open':'')+'><summary>🟡 要検討：最終でリストに入れるか決める人　<b>'+QR_REVIEW.length+'</b> 件'+(und?'（未定 '+und+'）':'（全部決まりました）')+'</summary>'+
+  var h='<details class="qr-rev"'+(und&&!closed?' open':'')+'><summary>🟡 要検討：最終でリストに入れるか決める人　<b>'+QR_REVIEW.length+'</b> 件'+(und?'（未定 '+und+'）':'（全部決まりました）')+'</summary>'+
     '<div class="kd-sub" style="margin:6px 0">招待状の名簿にいない人（新しい人）と、1つの会社で2人の名前を書いた回答です。ここで決めるまでは、座席・名簿には「希望」として扱います。</div>';
   QR_REVIEW.forEach(function(x){
     var r=x.r,key=r._k+'_'+x.kind,dc=QR_DEC[key]||{};
