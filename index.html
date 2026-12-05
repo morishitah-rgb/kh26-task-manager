@@ -6785,7 +6785,8 @@ function callAnsRender(root,rows){
   var rowsH=list.map(function(r){
     var s=CALL.st[r.id]||{},a=callAnsFinal(s),k=callAnsKind(a),qr=s._qr;
     var src=s.attChg?'📞 変更出欠（電話など）':s._qrInj&&qr?'📮 QR '+esc(String(qr.ts||'').replace(/^\d{4}\//,'').replace(/:\d\d$/,'')):'📞 電話など（手入力）';
-    var who=qr&&qr.names&&callNorm(qr.names)!==callNorm(r.person||'')?'<div class="ka-qn">QRの回答者：'+esc(qr.names)+'</div>':'';
+    var nm=function(x){return callNorm(x).replace(/様$/,'');};
+    var who=qr&&qr.names&&nm(qr.names)!==nm(r.person||'')?'<div class="ka-qn">QRの回答者：'+esc(qr.names)+'</div>':'';
     var note=qr&&qr.note&&!/^(無し|なし|特にありません。?|特になし)$/.test(String(qr.note).trim())?'<div class="ka-note">💬 '+esc(qr.note)+'</div>':'';
     return '<div class="ka-row" onclick="callAnsOpen(\''+r.id+'\')"><div class="ka-no">No.'+r.no+'</div>'+
       '<div class="ka-who"><b>'+esc(r.company||'')+'</b><span>'+esc(r.person||'')+(r.role?'（'+esc(r.role)+'）':'')+'</span>'+who+note+'</div>'+
