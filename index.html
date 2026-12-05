@@ -3790,6 +3790,9 @@ function renderRoster(){
   var catColors={'社員':'','AI業務委託':'#fff8e1','入社予定':'#fff8e1'};
   // 「未回答だけ表示」（アンケートの催促用。11/28）
   if(window.__rosterNA)emps=emps.filter(function(e){return e.attendance==='未回答'||e.partyAtt==='未回答';});
+  // 出欠表（波多野さんのスプシ）で、回答あり・なしだけを見る（12/5）
+  if(window.__rosterSh==='yes')emps=emps.filter(staffAnswered);
+  else if(window.__rosterSh==='no')emps=emps.filter(function(e){return !staffAnswered(e);});
   var is27r=curPeriod!=='2026';
   // 見出し：左＝本編の出欠、右＝懇親会の出欠（11/28 森下さん）
   var _th=document.querySelectorAll('#page-roster thead th');
@@ -3807,7 +3810,7 @@ function renderRoster(){
       '<td style="padding:4px 8px;text-align:center">'+
         '<select'+(is27r&&e._sh&&e._sh.ans?' disabled title="出欠表（波多野さんのスプシ）から自動で入ります。直すときは出欠表を直してください"':'')+' onchange="onRosterChange('+e.no+',this.value)" style="padding:3px 6px;border-radius:6px;border:1px solid #ccc;background:'+attColors[e.attendance||'未定']+';font-size:.83rem">'+opts+'</select>'+
       '</td>'+
-      (is27r?'<td style="padding:4px 8px;text-align:center"><select'+(e._sh&&e._sh.ans?' disabled title="出欠表から自動で入ります（〇で帰宅時間なし＝出席、×か帰宅時間あり＝欠席）"':'')+' onchange="onRosterPartyAttChange('+e.no+',this.value)" style="padding:3px 6px;border-radius:6px;border:1px solid #ccc;background:'+attColors[e.partyAtt||'未定']+';font-size:.83rem">'+
+      (is27r?'<td style="padding:4px 8px;text-align:center"><select'+(e._sh&&(e._sh.pans||e._sh.ans)?' disabled title="出欠表（波多野さんのスプシ）の懇親会の〇×から自動で入ります"':'')+' onchange="onRosterPartyAttChange('+e.no+',this.value)" style="padding:3px 6px;border-radius:6px;border:1px solid #ccc;background:'+attColors[e.partyAtt||'未定']+';font-size:.83rem">'+
         ['未回答','出席','欠席'].map(function(o){return '<option value="'+o+'"'+(e.partyAtt===o?' selected':'')+'>'+o+'</option>';}).join('')+'</select></td>'
       :'<td style="padding:4px 8px;text-align:center"><input type="checkbox" '+(e.party?'checked':'')+' onchange="onRosterPartyChange('+e.no+',this.checked)"></td>')+
       '</tr>';
@@ -3852,6 +3855,13 @@ function updateRosterStats(){
     var is27=curPeriod!=='2026';
     el.innerHTML=(is27?'<b>本編</b> <span style="color:#e65100;font-weight:800">❓未回答 '+naAll+'名</span> ／ ':'')+'出席 '+cnt['出席']+'名 ／ 欠席 '+cnt['欠席']+'名'+(cnt['未定']?' ／ 未定 '+cnt['未定']+'名':'')+
       (is27?'　<b>懇親会</b> <span style="color:#e65100;font-weight:800">❓未回答 '+naP+'名</span> ／ 出席 '+(pc['出席']||0)+'名 ／ 欠席 '+(pc['欠席']||0)+'名':'')+'（社員のみ）｜名簿更新日 '+ROSTER_UPDATED+'（2027年1月最新版 社員名簿一覧より）'+
+      (is27?(function(){
+        var shOn=EMPLOYEES.some(function(e){return e._sh;});if(!shOn)return '';
+        var yes=EMPLOYEES.filter(staffAnswered).length,no=EMPLOYEES.length-yes,f=window.__rosterSh||'';
+        var b=function(v,t){return '<button class="btn btn-gray" style="padding:3px 10px;font-size:.75rem;margin-left:4px;'+(f===v?'background:#1565c0;color:#fff;border-color:#1565c0':'')+'" onclick="window.__rosterSh=\''+v+'\';renderRoster()">'+t+'</button>';};
+        return '<div style="margin:6px 0 2px;padding:6px 10px;background:#e3f2fd;border-radius:8px;font-size:.85rem"><b>出欠表の回答</b>　<span style="color:#1565c0;font-weight:800">✅ 回答あり '+yes+'名</span> ／ <span style="color:#e65100;font-weight:800">⏳ まだ '+no+'名</span>'+
+          '<small style="color:#555">（まだの人は、いまの仮の出欠のまま座席表に入っています）</small>　'+b('','全員')+b('yes','✅ 回答ありだけ')+b('no','⏳ まだの人だけ')+'</div>';
+      })():'')+
       (is27?' <button class="btn btn-gray" style="padding:3px 10px;font-size:.75rem;margin-left:6px" onclick="window.__rosterNA=!window.__rosterNA;renderRoster()">'+(window.__rosterNA?'全員を表示':'❓ 未回答だけ表示（催促用）')+'</button>'+
        ' <button class="btn btn-gray" style="padding:3px 10px;font-size:.75rem" onclick="rosterStartSurvey()">📝 アンケート開始：全員を未回答にする</button>':'');
   }
@@ -7127,19 +7137,29 @@ function staffKeyNo(name){var h=0,s=qrNormP(name);for(var i=0;i<s.length;i++)h=(
   var by={};rows.forEach(function(r){by[qrNormP(r.name)]=r;});
   list.forEach(function(e){
     var r=by[qrNormP(e.name)];
-    e._sh=r?{ans:/[〇○◯]/.test(r.ans||'')?'〇':/[×✕xX]/.test(r.ans||'')?'×':'',late:r.late||'',leave:r.leave||''}:{missing:true};
-    if(e._sh.ans==='〇'){e.attendance='出席';e.partyAtt=e._sh.leave?'欠席':'出席';e.party=e.partyAtt!=='欠席';}
-    else if(e._sh.ans==='×'){e.attendance='欠席';e.partyAtt='欠席';e.party=false;}
+    var ox=function(v){return /[〇○◯]/.test(v||'')?'〇':/[×✕xX]/.test(v||'')?'×':'';};
+    e._sh=r?{ans:ox(r.ans),pans:ox(r.party),late:r.late||'',leave:r.leave||''}:{missing:true};
+    if(e._sh.ans==='〇'){e.attendance='出席';}
+    else if(e._sh.ans==='×'){e.attendance='欠席';}
+    // 懇親会：出欠表の懇親会の〇×を優先（12/5 列を追加）。無いときは前の決め方（発表会〇で帰宅時間なし＝出席）
+    if(e._sh.pans==='〇'){e.partyAtt='出席';}
+    else if(e._sh.pans==='×'){e.partyAtt='欠席';}
+    else if(e._sh.ans==='〇'){e.partyAtt=e._sh.leave?'欠席':'出席';}
+    else if(e._sh.ans==='×'){e.partyAtt='欠席';}
+    if(e._sh.ans||e._sh.pans)e.party=e.partyAtt!=='欠席';
   });
   return list;
 };})();
+function staffAnswered(e){var s=e&&e._sh;return !!(s&&!s.missing&&(s.ans||s.pans));}
 function staffSheetNote(e){
   var s=e&&e._sh;if(!s)return '';
   if(s.missing)return '<span class="sh-pill miss" title="波多野さんの出欠表に名前がありません（退職・表記ちがいなど）">出欠表に名前なし</span>';
-  var t='';
-  if(s.ans)t+='<span class="sh-pill" title="出欠表から自動">📋出欠表 '+s.ans+'</span>';
+  if(!s.ans&&!s.pans)return '<span class="sh-pill wait" title="出欠表にまだ〇×が入っていません。いまの出欠は仮のままです">⏳ 出欠表まだ（仮）</span>'+(s.late?'<span class="sh-pill late">遅れて来る '+esc(s.late)+'</span>':'')+(s.leave?'<span class="sh-pill late">帰宅 '+esc(s.leave)+'</span>':'');
+  var t='<span class="sh-pill ok" title="出欠表に回答があります">✅ 回答あり</span>';
+  if(s.ans)t+='<span class="sh-pill" title="出欠表から自動">📋発表会 '+s.ans+'</span>';
+  if(s.pans)t+='<span class="sh-pill" title="出欠表から自動">🍻懇親会 '+s.pans+'</span>';
   if(s.late)t+='<span class="sh-pill late">遅れて来る '+esc(s.late)+'</span>';
-  if(s.leave)t+='<span class="sh-pill late">帰宅 '+esc(s.leave)+'（懇親会は欠席）</span>';
+  if(s.leave)t+='<span class="sh-pill late">帰宅 '+esc(s.leave)+(s.pans?'':'（懇親会は欠席）')+'</span>';
   return t;
 }
 // ----- 座席表・懇親会の下に「欠席の方」「2名希望」を別枠で出す -----
@@ -7174,7 +7194,7 @@ function att27Mount(pageId,kind){
   '.qr-head{margin:8px 0 2px;padding:7px 10px;border-radius:8px;background:#e8f5e9;color:#1b5e20;font-size:.84rem}.qr-twopill{background:#6a1b9a;color:#fff;border-radius:5px;padding:1px 7px;font-weight:700}'+
   '.qr-unm{margin:8px 0 2px;padding:9px 11px;border-radius:9px;background:#fff8e1;border:2px solid #f9a825;font-size:.84rem}.qr-unm-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:7px 0;border-top:1px dashed #e0c36a}.qr-unm-row select{max-width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:8px;font-size:.85rem}'+
   '.qr-from{margin-top:3px;font-size:.76rem;color:#2e7d32}.qr-two{margin-top:4px;padding:4px 7px;border-radius:6px;background:#6a1b9a;color:#fff;font-size:.78rem;font-weight:700}.qr-note{margin-top:4px;font-size:.76rem;color:#555;white-space:pre-wrap}.kd-att.qr-abs{background:#fdecea}.kd-att.qr-abs b{color:#c62828}'+
-  '.sh-pill{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#e3f2fd;color:#0d47a1;font-size:.7rem;font-weight:700;white-space:nowrap}.sh-pill.late{background:#fff3e0;color:#e65100}.sh-pill.miss{background:#eceff1;color:#546e7a}'+
+  '.sh-pill{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#e3f2fd;color:#0d47a1;font-size:.7rem;font-weight:700;white-space:nowrap}.sh-pill.late{background:#fff3e0;color:#e65100}.sh-pill.miss{background:#eceff1;color:#546e7a}.sh-pill.wait{background:#fff3e0;color:#e65100;border:1px dashed #ffb74d}.sh-pill.ok{background:#e8f5e9;color:#1b5e20}'+
   '.att27-panel{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:#fff;border:2px solid #ef9a9a;box-shadow:var(--shadow)}.att27-panel.two{border-color:#ce93d8}.att27-h{font-weight:800;font-size:.9rem;color:#1f2d4d;margin-bottom:6px}.att27-h span{font-weight:400;font-size:.76rem;color:#777;margin-left:8px}'+
   '.att27-chip{display:inline-block;margin:3px;padding:4px 9px;border-radius:7px;font-size:.8rem;font-weight:700;background:#f5f5f5;color:#9e9e9e;text-decoration:line-through;text-decoration-color:#e57373}.att27-chip small{display:block;font-size:.66rem;font-weight:400;text-decoration:none}.att27-chip.t{background:#f3e5f5;color:#4a148c;text-decoration:none}';
   document.head.appendChild(s);
