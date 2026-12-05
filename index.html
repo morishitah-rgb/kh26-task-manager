@@ -6829,7 +6829,7 @@ function callRender(opt){
   var roundSw='<div class="kd-round"><button class="'+(R2?'':'on')+'" onclick="callSetRound(1)">📞 1回目の架電リスト<small>全員・11/27まで</small></button>'+
     '<button class="'+(R2?'on':'')+'" onclick="callSetRound(2)">🔁 2回目：QR未回答の人にかける<small>いまの対象 '+r2n+'人</small></button></div>';
   var r2help='<p class="kd-lead"><b>2回目の架電</b>：招待状のQRコードで、まだ出欠を回答していない人だけを出しています。<b>1回目と同じ担当の人</b>がかけてください。QRで回答が届くと、その人はこのリストから自動で消えます（2回目にかけ始めた人は残ります）。<br>電話で出欠を聞けたら「変更出欠」に入れてください。QRからの回答もお願いしてください。<br>2回目の「かけた・不在」は、1回目の記録とは別に残ります。1回目の記録は、上の「📞 1回目の架電リスト」で見られます。</p>';
-  var head='<div class="kd-head">'+roundSw+'<h2>'+(R2?'🔁 2回目の架電（QR未回答の人）':'📞 招待状の事前連絡（架電リスト・1回目）')+'<small style="font-size:.65rem;color:#999;font-weight:400;margin-left:8px">画面の版 12/5</small></h2>'+
+  var head='<div class="kd-head">'+roundSw+qrReviewHtml()+'<h2>'+(R2?'🔁 2回目の架電（QR未回答の人）':'📞 招待状の事前連絡（架電リスト・1回目）')+'<small style="font-size:.65rem;color:#999;font-weight:400;margin-left:8px">画面の版 12/5</small></h2>'+
     (R2?'<div class="kd-r2lead">'+r2help+'</div>':'')+
     '<details class="kd-help"'+(R2?' style="display:none"':'')+(callF.helpOpen?' open':'')+' ontoggle="callF.helpOpen=this.open"><summary>📖 使い方・注意（押して開く）</summary>'+'<p class="kd-lead">招待状は11/30（月）投函・回答期限12/11（金）。<b>11/27（金）までに</b>全員へ電話します。電話番号を押すとそのまま電話がかかります。かけたら「✅ かけた」を押してください（押した人の名前と時刻が自動で入ります）。不動産部で作ったリストの人も、漏れがないよう委員会でもう一度かけます（不動産と銀行は山本さん・清水さんの担当です）。<br>不在でも、留守電かメールで伝えたら「かけた」に数えます。☎ 灰色のボタンは固定電話です。固定にかけるのが気が引けるときは、松下さんか山本さんに相談してください（携帯が分かるかもしれません）。<b>ほかにもイレギュラーがあれば、森下にも相談してください。</b></p>'+'</details>'+
     '<div class="kd-bar"><i style="width:'+pct+'%"></i></div>'+
@@ -6938,26 +6938,67 @@ function qrCands(r){
   if(ex.length)return ex;
   return rows.filter(function(x){var n=qrNormCo(x.company);return n&&c&&Math.min(n.length,c.length)>=2&&(n.indexOf(c)>=0||c.indexOf(n)>=0);});
 }
+// 回答の名前が、架電リストの行の人（漢字・ふりがな）と同じか
+function qrPersonMatch(r,x){
+  var ps=qrPeople(r).map(qrNormP),whole=qrNormP(r.names||'');
+  var kata=function(s){return qrNormP(s).replace(/[ぁ-ゖ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+0x60);});};
+  var wk=kata(r.names||''),pk=qrPeople(r).map(kata);
+  var p=qrNormP(x.person),k=x.kana?kata(x.kana):'';
+  return !!((p&&(p===whole||ps.indexOf(p)>=0||whole.indexOf(p)>=0))||(k&&(k===wk||pk.indexOf(k)>=0)));
+}
 function qrMatch(k,r){
   if(SHEETLINK[k])return SHEETLINK[k]==='_none'?null:SHEETLINK[k];
   var ps=qrPeople(r).map(qrNormP),whole=qrNormP(r.names||'');
   // 名前は漢字のほか、ふりがな（カタカナで答えた人。例「ハカマタタカユキ」）でも照らす
   var kata=function(s){return qrNormP(s).replace(/[ぁ-ゖ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+0x60);});};
   var wk=kata(r.names||''),pk=qrPeople(r).map(kata);
-  var pm=function(x){var p=qrNormP(x.person),k=x.kana?kata(x.kana):'';return (p&&(p===whole||ps.indexOf(p)>=0))||(k&&(k===wk||pk.indexOf(k)>=0));};
+  var pm=function(x){return qrPersonMatch(r,x);};
   var cand=qrCands(r),byP=cand.filter(pm);
   if(byP.length===1)return byP[0].id;
   if(!cand.length){var all=Object.keys(CALL.rows).map(function(k){return CALL.rows[k];}).filter(pm);return all.length===1?all[0].id:null;}
   return cand.length===1?cand[0].id:null;
 }
-var QR_UNMATCHED=[];
+var QR_UNMATCHED=[], QR_REVIEW=[], QR_DEC={};
+// 要検討の判断（入れる／入れない）を全員で共有する：kh2027_review/{回答のキー}_{new|two} ＝ {d:'in'|'out', by, at}
+function qrDecide(key,d){
+  if(!fbEnabled){alert('オフラインのため保存できません');return;}
+  var cur=QR_DEC[key]||{};
+  if(cur.d===d){if(!confirm('判断を「未定」に戻しますか？'))return;fbDB.ref('kh2027_review/'+key).update({d:null,by:null,at:null});return;}
+  var now=new Date();
+  fbDB.ref('kh2027_review/'+key).update({d:d,by:callMyName()||'（名前不明）',at:(now.getMonth()+1)+'/'+now.getDate()+' '+now.getHours()+':'+String(now.getMinutes()).padStart(2,'0')}).then(function(){showToast('✓ 保存しました');});
+}
+function qrReviewHtml(){
+  if(!QR_REVIEW.length)return '';
+  var und=QR_REVIEW.filter(function(x){return !(QR_DEC[x.r._k+'_'+x.kind]||{}).d;}).length;
+  var h='<details class="qr-rev"'+(und?' open':'')+'><summary>🟡 要検討：最終でリストに入れるか決める人　<b>'+QR_REVIEW.length+'</b> 件'+(und?'（未定 '+und+'）':'（全部決まりました）')+'</summary>'+
+    '<div class="kd-sub" style="margin:6px 0">招待状の名簿にいない人（新しい人）と、1つの会社で2人の名前を書いた回答です。ここで決めるまでは、座席・名簿には「希望」として扱います。</div>';
+  QR_REVIEW.forEach(function(x){
+    var r=x.r,key=r._k+'_'+x.kind,dc=QR_DEC[key]||{};
+    var what=x.kind==='new'?(x.row?'🆕 名簿と別の人が回答（名簿では No.'+x.row.no+' '+esc(x.row.person)+' の行に付けています）':'🆕 名簿にいない人（新しい人）'):'👥 1社で2名の希望';
+    h+='<div class="qr-rev-row'+(dc.d==='in'?' in':dc.d==='out'?' out':'')+'"><div class="qr-rev-who"><b>'+esc(r.company||'')+'</b>　'+esc(r.names||'')+'<div class="kd-sub">'+what+'｜'+esc(qrAttOf(r))+(dc.d?'｜'+(dc.d==='in'?'✅ 入れる':'⛔ 入れない')+'（'+esc(dc.by||'')+' '+esc(dc.at||'')+'）':'')+'</div>'+(dc.note?'<div class="qr-rev-note">📝 '+esc(dc.note)+'</div>':'')+'</div>'+
+      '<div class="qr-rev-btn"><button class="'+(dc.d==='in'?'on-in':'')+'" onclick="qrDecide(\''+key+'\',\'in\')">✅ 入れる</button><button class="'+(dc.d==='out'?'on-out':'')+'" onclick="qrDecide(\''+key+'\',\'out\')">⛔ 入れない</button></div></div>';
+  });
+  return h+'</details>';
+}
+(function(){var s=document.createElement('style');s.textContent=
+'.qr-rev{margin:10px 0 4px;border:2px solid #f9a825;border-radius:10px;background:#fffde7;padding:8px 10px}.qr-rev summary{cursor:pointer;font-weight:800;color:#6d4c00;font-size:.92rem}'+
+'.qr-rev-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px dashed #f0d77a}.qr-rev-row.in .qr-rev-who b{color:#2e7d32}.qr-rev-row.out{opacity:.6}'+
+'.qr-rev-btn{display:flex;gap:5px;flex-shrink:0}.qr-rev-btn button{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:700;font-size:.82rem;cursor:pointer}.qr-rev-btn .on-in{background:#2e7d32;border-color:#2e7d32;color:#fff}.qr-rev-btn .on-out{background:#757575;border-color:#757575;color:#fff}'+
+'.qr-rev-note{margin-top:5px;padding:6px 8px;border-radius:7px;background:#fff;border:1px solid #f0d77a;font-size:.8rem;color:#4e3b00;white-space:pre-wrap;line-height:1.5}'+
+'@media(max-width:600px){.qr-rev-row{flex-direction:column;align-items:stretch}.qr-rev-btn button{flex:1}}';
+document.head.appendChild(s);})();
 // 架電リストの状態（CALL.st）に、QRの回答を画面の中だけで重ねる（Firebaseには書かない。手で入れた確定出欠があればそちらが先）
 function qrApply(){
   Object.keys(CALL.st).forEach(function(id){var s=CALL.st[id];if(s&&s._qrInj){delete s.att;}if(s){delete s._qr;delete s._qrInj;}});
-  var best={};QR_UNMATCHED=[];
+  var best={};QR_UNMATCHED=[];QR_REVIEW=[];
   Object.keys(SHEET.vendor||{}).forEach(function(k){
     var r=SHEET.vendor[k];if(!r||!r.company&&!r.names)return;r._k=k;
     var id=qrMatch(k,r);
+    // 要検討（12/5 森下さん「新規の人や、1つの会社で2人書かれている場合は要検討で、最終でリストに入れるか判断したい」）
+    var row=id&&CALL.rows[id];
+    if(!row)QR_REVIEW.push({r:r,kind:'new',row:null});
+    else if(!qrPersonMatch(r,row))QR_REVIEW.push({r:r,kind:'new',row:row});
+    if(qrIsTwo(r))QR_REVIEW.push({r:r,kind:'two',row:row||null});
     if(!id||!CALL.rows[id]){if(SHEETLINK[k]!=='_none')QR_UNMATCHED.push(r);return;}
     if(!best[id]||qrTs(r)>=qrTs(best[id]))best[id]=r;
   });
@@ -7003,6 +7044,7 @@ function qrListen(){
   if(!fbEnabled)return;
   fbDB.ref('kh2027_sheet').on('value',function(snap){var v=snap.val()||{};SHEET={vendor:v.vendor||{},staff:v.staff||{},at:v.at||0,atText:v.atText||''};sheetLoaded=true;qrApply();qrRerender();});
   fbDB.ref('kh2027_sheetlink').on('value',function(snap){SHEETLINK=snap.val()||{};qrApply();qrRerender();});
+  fbDB.ref('kh2027_review').on('value',function(snap){QR_DEC=snap.val()||{};qrRerender();});
 }
 // ----- 社員：出欠表（〇・×）→ 名簿・座席表 -----
 // 〇＝本編出席。懇親会は、〇で「帰宅時間（早退）」が空なら出席、帰宅時間が書いてあれば欠席（パートさんなど）。×＝どちらも欠席。空＝未回答。
