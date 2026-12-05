@@ -3803,11 +3803,11 @@ function renderRoster(){
     var catBadge=e.cat!=='社員'?'<span style="font-size:.7rem;background:#f0c040;border-radius:4px;padding:1px 5px;margin-left:6px">'+e.cat+'</span>':'';
     return '<tr style="border-bottom:1px solid var(--line);background:'+bg+'">'+
       '<td style="padding:6px 12px;color:var(--sub);font-size:.8rem">'+e.no+'</td>'+
-      '<td style="padding:6px 12px">'+e.name+catBadge+(e.attendance==='未回答'||(is27r&&e.partyAtt==='未回答')?'<span class="na-pill">❓未回答</span>':'')+noteHtml+'</td>'+
+      '<td style="padding:6px 12px">'+e.name+catBadge+(e.attendance==='未回答'||(is27r&&e.partyAtt==='未回答')?'<span class="na-pill">❓未回答</span>':'')+noteHtml+(is27r?staffSheetNote(e):'')+'</td>'+
       '<td style="padding:4px 8px;text-align:center">'+
-        '<select onchange="onRosterChange('+e.no+',this.value)" style="padding:3px 6px;border-radius:6px;border:1px solid #ccc;background:'+attColors[e.attendance||'未定']+';font-size:.83rem">'+opts+'</select>'+
+        '<select'+(is27r&&e._sh&&e._sh.ans?' disabled title="出欠表（波多野さんのスプシ）から自動で入ります。直すときは出欠表を直してください"':'')+' onchange="onRosterChange('+e.no+',this.value)" style="padding:3px 6px;border-radius:6px;border:1px solid #ccc;background:'+attColors[e.attendance||'未定']+';font-size:.83rem">'+opts+'</select>'+
       '</td>'+
-      (is27r?'<td style="padding:4px 8px;text-align:center"><select onchange="onRosterPartyAttChange('+e.no+',this.value)" style="padding:3px 6px;border-radius:6px;border:1px solid #ccc;background:'+attColors[e.partyAtt||'未定']+';font-size:.83rem">'+
+      (is27r?'<td style="padding:4px 8px;text-align:center"><select'+(e._sh&&e._sh.ans?' disabled title="出欠表から自動で入ります（〇で帰宅時間なし＝出席、×か帰宅時間あり＝欠席）"':'')+' onchange="onRosterPartyAttChange('+e.no+',this.value)" style="padding:3px 6px;border-radius:6px;border:1px solid #ccc;background:'+attColors[e.partyAtt||'未定']+';font-size:.83rem">'+
         ['未回答','出席','欠席'].map(function(o){return '<option value="'+o+'"'+(e.partyAtt===o?' selected':'')+'>'+o+'</option>';}).join('')+'</select></td>'
       :'<td style="padding:4px 8px;text-align:center"><input type="checkbox" '+(e.party?'checked':'')+' onchange="onRosterPartyChange('+e.no+',this.checked)"></td>')+
       '</tr>';
@@ -4200,6 +4200,7 @@ function makeNameTag(person,seatId){
     tag.style.outline='2px dashed #ff9800';tag.style.outlineOffset='-1px';
     tag.title+=(tag.title?'　':'')+'出欠の回答がまだです（催促してください）';
   }
+  if(curPeriod!=='2026'&&person.two){var twEl=document.createElement('div');twEl.className='noans-badge';twEl.style.cssText='background:#6a1b9a;color:#fff';twEl.textContent='👥2名希望';tag.appendChild(twEl);tag.title+='　2名で参加したい（希望・未確定）';}
   if(curPeriod!=='2026'&&window.__seatF&&Math.abs(window.__seatF-1)>0.02&&seatId)tag.style.zoom=window.__seatF;  // 席の大きさに合わせて名札も大きく（スマホは小さく）
   tag.addEventListener('dragstart',function(e){seatingDragSrc=this;e.dataTransfer.effectAllowed='move';});
   tag.addEventListener('dragend',function(){seatingDragSrc=null;document.querySelectorAll('[id^="seat-"]').forEach(function(c){if(!c.querySelector('[data-person-key]')){c.style.background='#e9ecef';c.style.borderColor='#adb5bd';}});});
@@ -5815,7 +5816,7 @@ function renderVendors(){
       '<td class="vr-cks"><label class="vr-chk"><input type="checkbox" '+(v.main?'checked':'')+' onchange="toggleVendorMain(\''+v.id+'\',this.checked)">本編</label>'+
         '<label class="vr-chk"><input type="checkbox" '+(v.party?'checked':'')+' onchange="toggleVendorParty(\''+v.id+'\',this.checked)">懇親会</label>'+
         // 架電リストの回答があれば、そちらで座席が決まる（11/28）
-        (function(){var a=curPeriod!=='2026'?vendorAns27(v):null;return a?'<div style="font-size:.7rem;font-weight:700;color:'+(/欠席/.test(a)?'#c62828':'#2e7d32')+';margin-top:3px;white-space:nowrap">回答：'+esc(a)+'</div>':'';})()+'</td>'+
+        (function(){var a=curPeriod!=='2026'?vendorAns27(v):null;var id=a?vendorCallId27(v):null,q=id&&CALL.st[id]?CALL.st[id]._qr:null;return a?'<div style="font-size:.7rem;font-weight:700;color:'+(/出席/.test(a)?'#2e7d32':'#c62828')+';margin-top:3px;white-space:nowrap">回答：'+esc(a)+'</div>'+(q&&qrIsTwo(q)?'<div class="qr-two" style="font-size:.66rem;padding:2px 5px">👥 2名希望（未確定）</div>':''):'';})()+'</td>'+
       '<td class="vr-act"><button onclick="openVendorModal(\''+v.id+'\')">編集</button> <button class="del" onclick="delVendor(\''+v.id+'\')">削除</button></td>'+
     '</tr>';
   });
@@ -6117,7 +6118,7 @@ function partyVisible27(key){
   return true;
 }
 // 名札に「未回答」の印を付けるため、resolvePerson の結果に noAns を足す
-(function(){var _rp=resolvePerson;resolvePerson=function(key){var p=_rp(key);if(p&&curPeriod!=='2026'){var v=keyVendor27(p.key),e=v?null:keyEmp27(p.key);p.noAns=v?vendorNoAns27(v):empNoAns27(e);}return p;};})();
+(function(){var _rp=resolvePerson;resolvePerson=function(key){var p=_rp(key);if(p&&curPeriod!=='2026'){var v=keyVendor27(p.key),e=v?null:keyEmp27(p.key);p.noAns=v?vendorNoAns27(v):empNoAns27(e);var cid=v?vendorCallId27(v):null;p.two=!!(cid&&CALL.st[cid]&&CALL.st[cid]._qr&&qrIsTwo(CALL.st[cid]._qr));}return p;};})();
 // 懇親会の対象（2027）：業者は回答から、社員は懇親会チェック（欠席の人は除く）
 (function(){var _gs=getSeatablePeople;getSeatablePeople=function(){
   if(curPeriod==='2026')return _gs();
@@ -6351,7 +6352,7 @@ function makeBq27Tag(p){
   tag.title=(p.sub||'')+(p.isVendor?'（社外）':'')+'｜ダブルクリックで未配置に戻す';
   // 社外の方は、会社名を名前の上に小さく（本編と同じ）
   tag.innerHTML=(p.isVendor&&p.sub&&p.sub!==p.name?'<small>'+esc(shortCompany27(p.sub))+'</small>'+esc(p.name):esc(p.name)+(p.sub&&p.sub!==p.name?'<small>'+esc(p.sub)+'</small>':''))+
-    (p.noAns?'<span class="noans-badge">❓未回答</span>':'');
+    (p.noAns?'<span class="noans-badge">❓未回答</span>':'')+(p.two?'<span class="noans-badge" style="background:#6a1b9a;color:#fff">👥2名希望</span>':'');
   if(p.noAns){tag.style.outline='2px dashed #ff9800';tag.style.outlineOffset='-1px';tag.title='出欠の回答がまだです（催促してください）｜'+tag.title;}
   tag.addEventListener('dragstart',function(e){bq27DragKey=this.dataset.personKey;e.dataTransfer.effectAllowed='move';});
   tag.addEventListener('dragend',function(){bq27DragKey=null;});
@@ -6660,6 +6661,7 @@ async function appInit(){
   // Firebaseリアルタイムリスナー開始（他ユーザーの変更を即時受信）
   fbListen();
   callListen();
+  qrListen();
 }
 
 // ===== 📞 架電リスト（2027/1 招待状の事前の電話。261126 森下さん） =====
@@ -6704,6 +6706,10 @@ var callF={who:null,state:'',q:''};
 '.kd-fu{display:flex;gap:5px;flex-wrap:wrap}.kd-fu button{flex:1;min-width:70px;padding:7px 4px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:.82rem;cursor:pointer}.kd-fu button.on{background:#6a1b9a;border-color:#6a1b9a;color:#fff;font-weight:700}'+
 '.kd-fuline{margin-top:6px;padding:6px 8px;border-radius:8px;background:#f3e5f5;color:#4a148c;font-size:.8rem;font-weight:700}'+
 '.kd-empty{background:#fff;border-radius:12px;padding:24px;text-align:center;color:var(--sub)}'+
+'.kd-round{display:flex;gap:8px;margin:0 0 12px}.kd-round button{flex:1;padding:12px 10px;border:2px solid var(--line);background:#fff;border-radius:11px;font-weight:800;font-size:.98rem;cursor:pointer;color:#555;line-height:1.3}.kd-round button small{display:block;font-weight:400;font-size:.76rem;opacity:.85;margin-top:2px}.kd-round button.on{border-color:#C8232A;background:#C8232A;color:#fff}'+
+'.kd-r2lead .kd-lead{background:#fff8e1;border:1px solid #ffe082;border-radius:9px;padding:9px 11px;color:#5d4300;margin:6px 0 10px}'+
+'.kd-r1{margin-top:6px;padding:5px 8px;border-radius:7px;background:#f1f3f6;color:#546e7a;font-size:.78rem}'+
+'@media(max-width:600px){.kd-round button{font-size:.88rem;padding:10px 6px}}'+
 '@media(max-width:600px){.kd-grid{grid-template-columns:1fr}.kd-sw{max-width:none}.kd-tel{font-size:1.25rem;padding:14px}}';
 document.head.appendChild(s);})();
 
@@ -6721,7 +6727,7 @@ function callShow(mode){
 function callListen(){
   if(!fbEnabled)return;
   fbDB.ref('kh2027_call').on('value',function(snap){
-    var v=snap.val()||{},old=CALL,first=!callLoaded;CALL={rows:v.rows||{},st:v.st||{}};callLoaded=true;
+    var v=snap.val()||{},old=CALL,first=!callLoaded;CALL={rows:v.rows||{},st:v.st||{}};callLoaded=true;qrApply();
     // 確定出欠・変更出欠が変わったら、座席表・業者名簿にもすぐ反映する（11/28）
     var attSig=function(st){return Object.keys(st).sort().map(function(k){return k+':'+(st[k].att||'')+'/'+(st[k].attChg||'');}).join('|');};
     if(first||attSig(old.st)!==attSig(CALL.st)){
@@ -6736,7 +6742,14 @@ function callListen(){
     if(ch.length)callRender({only:ch});
   });
 }
-function callSt(id){return CALL.st[id]||{};}
+// 2回目の架電（12/5 森下さん）：QRで回答していない人に、1回目と同じ担当がもう一度かける。
+//   2回目の「かけた・不在・留守電」は r2state・r2by・r2at・r2fu に分けて置き、1回目の記録は残す。
+//   画面の上のボタンで「1回目の架電リスト」と「2回目（QR未回答の人）」を切りかえる。
+function callRound(){if(!callF.round){var v=0;try{v=+localStorage.getItem('kd_round');}catch(e){}callF.round=v===1?1:2;}return callF.round;}
+function callSetRound(n){callF.round=n;try{localStorage.setItem('kd_round',String(n));}catch(e){}callF.state='';callRender();scrollTo(0,0);}
+function callSt(id){var s=CALL.st[id]||{};if(callRound()!==2)return s;var v=Object.assign({},s);v.state=s.r2state||'';v.by=s.r2by||'';v.at=s.r2at||'';v.fu=s.r2fu||'';v._r1=s;return v;}
+// 2回目にかける相手：かける相手（不要・不動産部を除く）のうち、QRでも電話でも出欠の回答がまだの人。2回目にかけ始めた人は、回答が来ても残す
+function callR2Target(r){if(r.noCall)return false;var t=CALL.st[r.id]||{};return !(t.att||t.attChg)||!!t.r2state;}
 function callNoteEdit(id){
   var r=CALL.rows[id]||{},s=callSt(id);
   openModal('<h2>備考：'+esc(r.company||'')+'　'+esc(r.person||'')+'</h2>'+
@@ -6753,6 +6766,7 @@ function callIsDone(s){return s.state==='done'||(s.state==='absent'&&(s.fu==='�
 function callCaller(r){var s=callSt(r.id);return s.caller||r.caller||'';}
 function callSave(id,data){
   if(!fbEnabled){alert('オフラインのため保存できません');return;}
+  if(callRound()===2){['state','by','at','fu'].forEach(function(k){if(k in data){data['r2'+k]=data[k];delete data[k];}});}
   data.updatedBy=callMyName();data.updatedAt=Date.now();
   fbDB.ref('kh2027_call/st/'+id).update(data).then(function(){showToast('✓ 保存しました');}).catch(function(){alert('保存できませんでした。通信を確かめてもう一度押してください');});
 }
@@ -6777,11 +6791,13 @@ function callRender(opt){
   if(!rows.length){root.innerHTML='<div class="kd-empty">架電リストがまだありません</div>';return;}
   // 最初は全員を表示（ほかの人の担当も見られるように。11/26 森下さん）。自分の担当は先頭に並べる
   if(callF.who===null){callF.who='';}
+  var R2=callRound()===2, allRows=rows;
+  if(R2)rows=rows.filter(callR2Target);
   var callRows=rows.filter(function(r){return !r.noCall;}), ncRows=rows.length-callRows.length;
   var by={};CALL_MEMBERS.forEach(function(m){by[m]={n:0,d:0,a:0};});
   var done=0,abs=0;
   callRows.forEach(function(r){var c=callCaller(r),s=callSt(r.id);if(!by[c])by[c]={n:0,d:0,a:0};by[c].n++;if(callIsDone(s)){by[c].d++;done++;}else if(s.state==='absent'){by[c].a++;abs++;}});
-  var pct=Math.round(done*100/callRows.length);
+  var pct=callRows.length?Math.round(done*100/callRows.length):100;
   var me=callMyMember();
   // 進み具合の表：だれが・何人まだかけていないかが、後から見てもひと目で分かるように（11/26 森下さん）
   var prow=function(key,label,b){var left=b.n-b.d-b.a,p=b.n?Math.round(b.d*100/b.n):0;
@@ -6793,8 +6809,8 @@ function callRender(opt){
     // 不動産部のリストは「連絡済み」として表に入れ、合計（招待状の相手）が分かるようにする（11/26 森下さん）
     (function(){var re=rows.filter(function(x){return x.noCall&&/不動産/.test(x.caller);});var rc=re.length?re[0].caller:'不動産部（連絡済み）';
       return re.length?prow(rc,'🏢 不動産部（連絡済み）',{n:re.length,d:re.length,a:0}):'';})()+
-    prow('','合計（招待状の相手）',{n:callRows.length+rows.filter(function(x){return x.noCall&&/不動産/.test(x.caller);}).length,d:done+rows.filter(function(x){return x.noCall&&/不動産/.test(x.caller);}).length,a:abs})+'</tbody></table>'+
-    '<div class="kd-sub">合計＝委員会でかける '+callRows.length+'人＋不動産部で連絡済み '+rows.filter(function(x){return x.noCall&&/不動産/.test(x.caller);}).length+'人。ほかに「不要」（案内状を別送）が '+rows.filter(function(x){return x.noCall&&!/不動産/.test(x.caller);}).length+'人います。</div>'+
+    prow('',R2?'合計（2回目の相手）':'合計（招待状の相手）',{n:callRows.length+rows.filter(function(x){return x.noCall&&/不動産/.test(x.caller);}).length,d:done+rows.filter(function(x){return x.noCall&&/不動産/.test(x.caller);}).length,a:abs})+'</tbody></table>'+
+    (R2?'<div class="kd-sub">2回目は、1回目にかけた人のうち、QRでも電話でも出欠の回答がまだの人です（不要・不動産部の分は入りません）。</div>':'<div class="kd-sub">合計＝委員会でかける '+callRows.length+'人＋不動産部で連絡済み '+rows.filter(function(x){return x.noCall&&/不動産/.test(x.caller);}).length+'人。ほかに「不要」（案内状を別送）が '+rows.filter(function(x){return x.noCall&&!/不動産/.test(x.caller);}).length+'人います。</div>')+
     '<div class="kd-sub">名前を押すと、その人の担当だけを表示します。「まだ」が赤の人は、かけていない相手が残っています。</div>';
   var q=callNorm(callF.q).toLowerCase();
   var list=rows.filter(function(r){
@@ -6808,10 +6824,16 @@ function callRender(opt){
     if(q){var hay=callNorm([r.company,r.person,r.gyoshu,r.role,r.tel,r.staff,s.note].join(' ')).toLowerCase();if(hay.indexOf(q)<0)return false;}
     return true;
   });
-  var head='<div class="kd-head"><h2>📞 招待状の事前連絡（架電リスト）<small style="font-size:.65rem;color:#999;font-weight:400;margin-left:8px">画面の版 11/28</small></h2>'+
-    '<details class="kd-help"'+(callF.helpOpen?' open':'')+' ontoggle="callF.helpOpen=this.open"><summary>📖 使い方・注意（押して開く）</summary>'+'<p class="kd-lead">招待状は11/30（月）投函・回答期限12/11（金）。<b>11/27（金）までに</b>全員へ電話します。電話番号を押すとそのまま電話がかかります。かけたら「✅ かけた」を押してください（押した人の名前と時刻が自動で入ります）。不動産部で作ったリストの人も、漏れがないよう委員会でもう一度かけます（不動産と銀行は山本さん・清水さんの担当です）。<br>不在でも、留守電かメールで伝えたら「かけた」に数えます。☎ 灰色のボタンは固定電話です。固定にかけるのが気が引けるときは、松下さんか山本さんに相談してください（携帯が分かるかもしれません）。<b>ほかにもイレギュラーがあれば、森下にも相談してください。</b></p>'+'</details>'+
+  var r2n=allRows.filter(callR2Target).length;
+  var roundSw='<div class="kd-round"><button class="'+(R2?'':'on')+'" onclick="callSetRound(1)">📞 1回目の架電リスト<small>全員・11/27まで</small></button>'+
+    '<button class="'+(R2?'on':'')+'" onclick="callSetRound(2)">🔁 2回目：QR未回答の人にかける<small>いまの対象 '+r2n+'人</small></button></div>';
+  var r2help='<p class="kd-lead"><b>2回目の架電</b>：招待状のQRコードで、まだ出欠を回答していない人だけを出しています。<b>1回目と同じ担当の人</b>がかけてください。QRで回答が届くと、その人はこのリストから自動で消えます（2回目にかけ始めた人は残ります）。<br>電話で出欠を聞けたら「変更出欠」に入れてください。QRからの回答もお願いしてください。<br>2回目の「かけた・不在」は、1回目の記録とは別に残ります。1回目の記録は、上の「📞 1回目の架電リスト」で見られます。</p>';
+  var head='<div class="kd-head">'+roundSw+'<h2>'+(R2?'🔁 2回目の架電（QR未回答の人）':'📞 招待状の事前連絡（架電リスト・1回目）')+'<small style="font-size:.65rem;color:#999;font-weight:400;margin-left:8px">画面の版 12/5</small></h2>'+
+    (R2?'<div class="kd-r2lead">'+r2help+'</div>':'')+
+    '<details class="kd-help"'+(R2?' style="display:none"':'')+(callF.helpOpen?' open':'')+' ontoggle="callF.helpOpen=this.open"><summary>📖 使い方・注意（押して開く）</summary>'+'<p class="kd-lead">招待状は11/30（月）投函・回答期限12/11（金）。<b>11/27（金）までに</b>全員へ電話します。電話番号を押すとそのまま電話がかかります。かけたら「✅ かけた」を押してください（押した人の名前と時刻が自動で入ります）。不動産部で作ったリストの人も、漏れがないよう委員会でもう一度かけます（不動産と銀行は山本さん・清水さんの担当です）。<br>不在でも、留守電かメールで伝えたら「かけた」に数えます。☎ 灰色のボタンは固定電話です。固定にかけるのが気が引けるときは、松下さんか山本さんに相談してください（携帯が分かるかもしれません）。<b>ほかにもイレギュラーがあれば、森下にも相談してください。</b></p>'+'</details>'+
     '<div class="kd-bar"><i style="width:'+pct+'%"></i></div>'+
-    '<div class="kd-tot"><span>📨 招待状の相手 合計 <b>'+(callRows.length+rows.filter(function(x){return x.noCall&&/不動産/.test(x.caller);}).length)+'</b> 人</span><span>✅ かけた <b>'+done+'</b></span><span>📵 不在・かけ直し <b>'+abs+'</b></span><span>⬜ まだ <b>'+(callRows.length-done-abs)+'</b></span><span>かける相手 <b>'+callRows.length+'</b> 人（'+pct+'%）</span><span style="color:#e65100">❓ 出欠の回答がまだ <b>'+rows.filter(function(x){var t=callSt(x.id);return !(t.att||t.attChg);}).length+'</b> 人</span><span style="color:#777">＋不要（案内状を別送） '+rows.filter(function(x){return x.noCall&&!/不動産/.test(x.caller);}).length+' 人</span></div>'+
+    (R2?'<div class="kd-tot"><span>🔁 2回目にかける相手 <b>'+callRows.length+'</b> 人</span><span>✅ かけた <b>'+done+'</b></span><span>📵 不在・かけ直し <b>'+abs+'</b></span><span>⬜ まだ <b>'+(callRows.length-done-abs)+'</b></span><span>（'+pct+'%）</span><span style="color:#777">QRで回答済み・1回目の相手 '+allRows.filter(function(x){return !x.noCall;}).length+'人中 '+allRows.filter(function(x){if(x.noCall)return false;var t=CALL.st[x.id]||{};return !!(t.att||t.attChg);}).length+'人</span></div>':
+    '<div class="kd-tot"><span>📨 招待状の相手 合計 <b>'+(callRows.length+rows.filter(function(x){return x.noCall&&/不動産/.test(x.caller);}).length)+'</b> 人</span><span>✅ かけた <b>'+done+'</b></span><span>📵 不在・かけ直し <b>'+abs+'</b></span><span>⬜ まだ <b>'+(callRows.length-done-abs)+'</b></span><span>かける相手 <b>'+callRows.length+'</b> 人（'+pct+'%）</span><span style="color:#e65100">❓ 出欠の回答がまだ <b>'+rows.filter(function(x){var t=callSt(x.id);return !(t.att||t.attChg);}).length+'</b> 人</span><span style="color:#777">＋不要（案内状を別送） '+rows.filter(function(x){return x.noCall&&!/不動産/.test(x.caller);}).length+' 人</span></div>')+qrHeadHtml()+
     // 電話対応マニュアル（PDF）を開く・保存する（11/26 森下さん）
     '<a class="kd-manual" href="261126_招待状の事前連絡_電話対応マニュアル.pdf" target="_blank" rel="noopener" download>📄 電話対応マニュアル（PDF）を開く・ダウンロード</a>'+
     '<div class="kd-view"><button class="'+(callF.who===''?'on':'')+'" onclick="callF.who=\'\';callRender()">👥 全員の担当を見る</button>'+
@@ -6855,6 +6877,8 @@ function callCard(r){
     if(r.tel2)tel+='<a class="kd-tel2" href="'+callTelLink(r.tel2)+'">つながらないときは '+esc(r.tel2Type||'')+'：📞 '+esc(r.tel2)+'</a>';
     var whoLine=s.state==='done'?'<div class="kd-who">✅ '+esc(s.at||'')+'　'+esc(s.by||'')+' がかけました</div>':s.state==='absent'?(callIsDone(s)?'<div class="kd-who">✅ '+esc(s.at||'')+'　'+esc(s.by||'')+'：不在でしたが'+esc(s.fu)+'で伝えたので「かけた」扱い</div>':'<div class="kd-who abs">📵 '+esc(s.at||'')+'　'+esc(s.by||'')+'：不在・かけ直し</div>'):'';
     if(s.fu)whoLine+='<div class="kd-fuline">↪ つながらなかったとき：'+esc(s.fu)+(s.note?'（'+esc(s.note)+'）':'')+'</div>';
+    // 2回目の画面では、1回目の結果も小さく出す（12/5）
+    if(s._r1){var o1=s._r1;whoLine='<div class="kd-r1">1回目：'+(o1.state==='done'?'✅ '+esc(o1.at||'')+' '+esc(o1.by||'')+' がかけた':o1.state==='absent'?'📵 '+esc(o1.at||'')+' '+esc(o1.by||'')+' 不在'+(o1.fu?'（'+esc(o1.fu)+'）':''):'記録なし')+'</div>'+(s.state?whoLine.replace(/がかけました/,'が2回目にかけました').replace(/：不在・かけ直し/,'：2回目も不在'):'<div class="kd-who abs">⬜ 2回目はまだかけていません</div>'+whoLine);}
     var fuBtns='<div class="kd-fu">'+['留守電','メール','その他'].map(function(o){var lab=o==='留守電'?'📞 留守電':o==='メール'?'✉️ メール':'📝 その他';return '<button class="'+(s.fu===o?'on':'')+'" onclick="callSave(\''+r.id+'\',{fu:'+(s.fu===o?'\'\'':'\''+o+'\'')+'})">'+lab+'</button>';}).join('')+'</div>';
     var opt=function(cur){return CALL_ATT.map(function(o){return '<option value="'+esc(o)+'"'+((cur||'')===o?' selected':'')+'>'+(o||'（まだ）')+'</option>';}).join('');};
     var callerSel='<select onchange="callSave(\''+r.id+'\',{caller:this.value})">'+CALL_MEMBERS.map(function(m){return '<option'+(callCaller(r)===m?' selected':'')+'>'+esc(m)+'</option>';}).join('')+'</select>';
@@ -6870,7 +6894,7 @@ function callCard(r){
       '<div class="kd-f">'+(r.noCall?'':'<label>架電する人</label>'+callerSel)+
       // 確定出欠はQRコード（Googleフォーム）の回答から自動で入れる予定。架電の段階では書かない（11/26 森下さん）
       // 回答がまだの人は目立たせて、QRコードからの回答をお願いできるように（11/28）
-      '<label>確定出欠</label>'+(s.att||s.attChg?'<div class="kd-att"><b>'+esc(s.att||'（QRの回答はまだ）')+'</b></div>':'<div class="kd-att noans">❓ 出欠の回答がまだです。招待状のQRコードから回答をお願いしてください（QRの回答はここに自動で入ります・準備中）</div>')+
+      '<label>確定出欠</label>'+(s.att||s.attChg?'<div class="kd-att'+(/欠席/.test(s.att||'')&&!/出席/.test(s.att||'')?' qr-abs':'')+'"><b>'+esc(s.att||'（QRの回答はまだ）')+'</b>'+qrCardInfo(s)+'</div>':'<div class="kd-att noans">❓ 出欠の回答がまだです。招待状のQRコードから回答をお願いしてください（回答はここに自動で入ります）</div>')+
       '<label>変更出欠</label><select class="chg" onchange="callSave(\''+r.id+'\',{attChg:this.value})">'+opt(s.attChg)+'</select>'+
       (r.noCall?'':'<label>不在のとき</label>'+fuBtns)+
       // 備考は小窓で書いて保存する（カードの中で入力すると固まることがあったため。11/26）
@@ -6878,6 +6902,181 @@ function callCard(r){
       '</div>';
   }
 }
+
+// ===== 📮 スプシからの出欠の自動取り込み（12/5 森下さん） =====
+// GAS「経営方針発表会_出欠の取り込み」が5分ごとに、
+//   業者：招待状のQR（Googleフォーム）の回答シート（髙松さん）
+//   社員：出欠確認のスプシ（波多野さん）
+// を読み、Firebase の kh2027_sheet に置く（電話番号・メールは置かない）。アプリはそれを読むだけ。
+// 架電リストの行とつながらない回答は、架電リストの画面で手で結ぶ（kh2027_sheetlink/{回答のキー}＝行のid）。
+var SHEET={vendor:{},staff:{},at:0,atText:''}, SHEETLINK={}, sheetLoaded=false;
+function qrNorm(s){s=String(s||'');try{s=s.normalize('NFKC');}catch(e){}return s;}
+function qrNormCo(s){s=qrNorm(s).replace(/株式会社|有限会社|合同会社|一般社団法人|\(株\)|\(有\)|\(同\)/g,'');return s.replace(/[\s・.\-‐－,，、。()（）「」\[\]【】\/]/g,'').toLowerCase();}
+function qrNormP(s){s=qrNorm(s).replace(/様|殿/g,'');s=s.replace(/髙/g,'高').replace(/﨑/g,'崎').replace(/[邊邉]/g,'辺').replace(/澤/g,'沢').replace(/濱/g,'浜');return s.replace(/[\s・.]/g,'');}
+// 回答の名前の欄から、何人分の名前かを見る（「村松昭吾　山本敏昭」のように2人の名前が入っていたら2名希望）
+function qrPeople(r){
+  var raw=qrNorm(r.names||'').trim();if(!raw)return [];
+  if(/[、,，\/／&＆]|・/.test(raw)){return raw.split(/[、,，\/／&＆・]+/).map(function(x){return x.trim();}).filter(Boolean);}
+  var tk=raw.split(/\s+/).filter(Boolean);
+  // 「松山　友亮」（名字と名前の間の空白）は1人。3文字以上の固まりが2つ以上あれば2人とみる
+  if(tk.length>=2&&tk.every(function(t){return t.length>=3;}))return tk;
+  if(tk.length>=4)return [tk.slice(0,2).join(' '),tk.slice(2).join(' ')];
+  return [raw];
+}
+function qrIsTwo(r){return qrPeople(r).length>=2||/[2２二]\s*名|同行|連れて|名で参加/.test(qrNorm(r.note||''));}
+function qrAttOf(r){
+  var m=/出席/.test(r.main||'')&&!/欠席/.test(r.main||''), p=/出席/.test(r.party||'')&&!/欠席/.test(r.party||'');
+  return m&&p?'本編・懇親会とも出席':m?'本編のみ出席':p?'懇親会のみ出席':'欠席';
+}
+function qrTs(r){var t=Date.parse(String(r.ts||'').replace(/\//g,'-').replace(' ','T'));return isNaN(t)?0:t;}
+// 回答 → 架電リストの行。決めきれないときは null（候補は qrCands）
+function qrCands(r){
+  var rows=Object.keys(CALL.rows).map(function(k){return CALL.rows[k];}),c=qrNormCo(r.company);
+  var ex=rows.filter(function(x){return c&&qrNormCo(x.company)===c;});
+  if(ex.length)return ex;
+  return rows.filter(function(x){var n=qrNormCo(x.company);return n&&c&&Math.min(n.length,c.length)>=2&&(n.indexOf(c)>=0||c.indexOf(n)>=0);});
+}
+function qrMatch(k,r){
+  if(SHEETLINK[k])return SHEETLINK[k]==='_none'?null:SHEETLINK[k];
+  var ps=qrPeople(r).map(qrNormP),whole=qrNormP(r.names||'');
+  // 名前は漢字のほか、ふりがな（カタカナで答えた人。例「ハカマタタカユキ」）でも照らす
+  var kata=function(s){return qrNormP(s).replace(/[ぁ-ゖ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+0x60);});};
+  var wk=kata(r.names||''),pk=qrPeople(r).map(kata);
+  var pm=function(x){var p=qrNormP(x.person),k=x.kana?kata(x.kana):'';return (p&&(p===whole||ps.indexOf(p)>=0))||(k&&(k===wk||pk.indexOf(k)>=0));};
+  var cand=qrCands(r),byP=cand.filter(pm);
+  if(byP.length===1)return byP[0].id;
+  if(!cand.length){var all=Object.keys(CALL.rows).map(function(k){return CALL.rows[k];}).filter(pm);return all.length===1?all[0].id:null;}
+  return cand.length===1?cand[0].id:null;
+}
+var QR_UNMATCHED=[];
+// 架電リストの状態（CALL.st）に、QRの回答を画面の中だけで重ねる（Firebaseには書かない。手で入れた確定出欠があればそちらが先）
+function qrApply(){
+  Object.keys(CALL.st).forEach(function(id){var s=CALL.st[id];if(s&&s._qrInj){delete s.att;}if(s){delete s._qr;delete s._qrInj;}});
+  var best={};QR_UNMATCHED=[];
+  Object.keys(SHEET.vendor||{}).forEach(function(k){
+    var r=SHEET.vendor[k];if(!r||!r.company&&!r.names)return;r._k=k;
+    var id=qrMatch(k,r);
+    if(!id||!CALL.rows[id]){if(SHEETLINK[k]!=='_none')QR_UNMATCHED.push(r);return;}
+    if(!best[id]||qrTs(r)>=qrTs(best[id]))best[id]=r;
+  });
+  Object.keys(best).forEach(function(id){
+    var s=CALL.st[id]||(CALL.st[id]={}),r=best[id];
+    s._qr=r;if(!s.att){s.att=qrAttOf(r);s._qrInj=true;}
+  });
+}
+function qrCardInfo(s){
+  var r=s&&s._qr;if(!r)return '';
+  return '<div class="qr-from">📮 QRで回答（'+esc(String(r.ts||'').replace(/^\d{4}\//,'').replace(/:\d\d$/,''))+'）：'+esc(r.names||'')+'</div>'+
+    (qrIsTwo(r)?'<div class="qr-two">👥 2名で参加したい（希望・まだ確定ではありません）</div>':'')+
+    (r.note&&!/^(無し|なし|特にありません。?|特になし)$/.test(String(r.note).trim())?'<div class="qr-note">💬 '+esc(r.note)+'</div>':'');
+}
+function qrHeadHtml(){
+  if(!sheetLoaded)return '<div class="qr-head">📮 QRの回答を読み込み中…</div>';
+  var n=Object.keys(SHEET.vendor||{}).length,two=0,abs=0;
+  Object.keys(CALL.st).forEach(function(id){var s=CALL.st[id];if(s&&s._qr){if(qrIsTwo(s._qr))two++;if(qrAttOf(s._qr)==='欠席')abs++;}});
+  var h='<div class="qr-head">📮 QRの回答 <b>'+n+'</b> 件（自動で取り込み・最終 '+esc(SHEET.atText||'—')+'）'+(abs?'　❌ 欠席 <b>'+abs+'</b>':'')+(two?'　<span class="qr-twopill">👥 2名希望 '+two+'</span>':'')+'</div>';
+  if(QR_UNMATCHED.length){
+    h+='<div class="qr-unm"><b>🔗 架電リストのだれの回答か決められない回答が '+QR_UNMATCHED.length+' 件あります。</b>正しい相手を選んでください（選ぶと全員の画面に反映します）。';
+    QR_UNMATCHED.forEach(function(r){
+      var cand=qrCands(r),others=Object.keys(CALL.rows).map(function(k){return CALL.rows[k];}).sort(function(a,b){return a.no-b.no;});
+      var op=function(x){return '<option value="'+x.id+'">No.'+x.no+' '+esc(x.company)+'　'+esc(x.person)+'</option>';};
+      h+='<div class="qr-unm-row"><div><b>'+esc(r.company||'')+'</b>　'+esc(r.names||'')+'　<span class="kd-sub">'+esc(qrAttOf(r))+'</span></div>'+
+        '<select onchange="qrLink(\''+r._k+'\',this.value)"><option value="">▼ だれの回答か選ぶ</option>'+
+        (cand.length?'<optgroup label="候補（同じ会社）">'+cand.map(op).join('')+'</optgroup>':'')+
+        '<optgroup label="すべて">'+others.map(op).join('')+'</optgroup><option value="_none">架電リストにいない人（結ばない）</option></select></div>';
+    });
+    h+='</div>';
+  }
+  return h;
+}
+function qrLink(k,id){if(!id)return;if(!fbEnabled){alert('オフラインのため保存できません');return;}fbDB.ref('kh2027_sheetlink/'+k).set(id).then(function(){showToast('✓ 結びました');});}
+function qrRerender(){
+  if(curPeriod==='2026')return;
+  if(curTab==='seating')renderSeating();
+  else if(curTab==='banquet')renderBanquetSeating();
+  else if(curTab==='roster')renderRoster();
+  else if(curTab==='vendors'){if(callMode==='call'){if(callTypingNow())callPending=true;else callRender();}else renderVendors();}
+}
+function qrListen(){
+  if(!fbEnabled)return;
+  fbDB.ref('kh2027_sheet').on('value',function(snap){var v=snap.val()||{};SHEET={vendor:v.vendor||{},staff:v.staff||{},at:v.at||0,atText:v.atText||''};sheetLoaded=true;qrApply();qrRerender();});
+  fbDB.ref('kh2027_sheetlink').on('value',function(snap){SHEETLINK=snap.val()||{};qrApply();qrRerender();});
+}
+// ----- 社員：出欠表（〇・×）→ 名簿・座席表 -----
+// 〇＝本編出席。懇親会は、〇で「帰宅時間（早退）」が空なら出席、帰宅時間が書いてあれば欠席（パートさんなど）。×＝どちらも欠席。空＝未回答。
+// 出欠表にいて名簿にいない人は、名簿に足す（番号は名前から決める。消さない）。
+function staffKeyNo(name){var h=0,s=qrNormP(name);for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%8999;return 1000+h;}
+(function(){var _ge=getEmployeeData;getEmployeeData=function(){
+  // 2026期では、出欠表から足した人を外す
+  for(var i=EMPLOYEES.length-1;i>=0;i--)if(EMPLOYEES[i]._sheetOnly&&(curPeriod==='2026'||!sheetLoaded))EMPLOYEES.splice(i,1);
+  var rows=[];
+  if(curPeriod!=='2026'&&sheetLoaded){
+    rows=Object.keys(SHEET.staff||{}).map(function(k){return SHEET.staff[k];}).filter(function(r){return r&&r.name;});
+    rows.forEach(function(r){
+      var n=qrNormP(r.name);
+      if(!EMPLOYEES.some(function(e){return qrNormP(e.name)===n;})){
+        var no=staffKeyNo(r.name);while(EMPLOYEES.some(function(e){return e.no===no&&qrNormP(e.name)!==n;}))no++;
+        EMPLOYEES.push({no:no,dept:r.team||'',name:String(r.name).replace(/[\s　]/g,''),role:'',cat:/業務委託/.test(r.team||'')?'AI業務委託':'社員',attendance:'未回答',partyAtt:'未回答',party:true,note:'出欠表から追加',_sheetOnly:true});
+      }
+    });
+  }
+  var list=_ge();
+  if(curPeriod==='2026'||!sheetLoaded){list.forEach(function(e){delete e._sh;});return list;}
+  var by={};rows.forEach(function(r){by[qrNormP(r.name)]=r;});
+  list.forEach(function(e){
+    var r=by[qrNormP(e.name)];
+    e._sh=r?{ans:/[〇○◯]/.test(r.ans||'')?'〇':/[×✕xX]/.test(r.ans||'')?'×':'',late:r.late||'',leave:r.leave||''}:{missing:true};
+    if(e._sh.ans==='〇'){e.attendance='出席';e.partyAtt=e._sh.leave?'欠席':'出席';e.party=e.partyAtt!=='欠席';}
+    else if(e._sh.ans==='×'){e.attendance='欠席';e.partyAtt='欠席';e.party=false;}
+  });
+  return list;
+};})();
+function staffSheetNote(e){
+  var s=e&&e._sh;if(!s)return '';
+  if(s.missing)return '<span class="sh-pill miss" title="波多野さんの出欠表に名前がありません（退職・表記ちがいなど）">出欠表に名前なし</span>';
+  var t='';
+  if(s.ans)t+='<span class="sh-pill" title="出欠表から自動">📋出欠表 '+s.ans+'</span>';
+  if(s.late)t+='<span class="sh-pill late">遅れて来る '+esc(s.late)+'</span>';
+  if(s.leave)t+='<span class="sh-pill late">帰宅 '+esc(s.leave)+'（懇親会は欠席）</span>';
+  return t;
+}
+// ----- 座席表・懇親会の下に「欠席の方」「2名希望」を別枠で出す -----
+function att27Panel(kind){
+  if(curPeriod==='2026')return '';
+  getEmployeeData();
+  var absV=[],twoV=[];
+  (D.vendors||[]).forEach(function(v){
+    var a=vendorAns27(v),id=vendorCallId27(v),s=id?CALL.st[id]||{}:{};
+    var nm=esc(String(v.person||'').replace(/\s*様$/,''))+(v.company?'<small>'+esc(v.company)+'</small>':'');
+    if(a&&(kind==='main'?!/本編/.test(a):!/懇親会/.test(a)))absV.push(nm);
+    if(s._qr&&qrIsTwo(s._qr)&&(kind==='main'?/本編/.test(a||''):/懇親会/.test(a||'')))twoV.push(nm+'<small>回答：'+esc(s._qr.names||'')+'</small>');
+  });
+  var absE=EMPLOYEES.filter(function(e){return kind==='main'?e.attendance==='欠席':e.partyAtt==='欠席';}).map(function(e){return esc(e.name)+'<small>'+esc(e.dept||'')+(e._sh&&e._sh.leave?'・帰宅 '+esc(e._sh.leave):'')+'</small>';});
+  var chip=function(x,c){return '<span class="att27-chip '+c+'">'+x+'</span>';};
+  var h='<div class="att27-panel"><div class="att27-h">❌ 欠席の方（'+(kind==='main'?'本編':'懇親会')+'）　業者 '+absV.length+'名・社員 '+absE.length+'名<span>席・島には出していません（回答は自動で反映）</span></div>'+
+    (absV.length+absE.length?absV.map(function(x){return chip(x,'v');}).join('')+absE.map(function(x){return chip(x,'e');}).join(''):'<span class="kd-sub">いまは欠席の方はいません</span>')+'</div>';
+  if(twoV.length)h+='<div class="att27-panel two"><div class="att27-h">👥 2名で参加したい（希望・まだ確定ではありません）　'+twoV.length+'社<span>席は1名分だけです。欠席で席が空いたら、2人目を入れるか決めてください</span></div>'+twoV.map(function(x){return chip(x,'t');}).join('')+'</div>';
+  return h;
+}
+function att27Mount(pageId,kind){
+  var pg=document.getElementById(pageId);if(!pg)return;
+  var el=document.getElementById('att27-'+kind);
+  if(curPeriod==='2026'){if(el)el.remove();return;}
+  if(!el){el=document.createElement('div');el.id='att27-'+kind;}
+  pg.appendChild(el);el.innerHTML=att27Panel(kind);
+}
+(function(){
+  var _rs=renderSeating;renderSeating=function(){var r=_rs.apply(this,arguments);try{att27Mount('page-seating','main');}catch(e){console.warn(e);}return r;};
+  var _rb=renderBanquetSeating;renderBanquetSeating=function(){var r=_rb.apply(this,arguments);try{att27Mount('page-banquet','party');}catch(e){console.warn(e);}return r;};
+  var s=document.createElement('style');s.textContent=
+  '.qr-head{margin:8px 0 2px;padding:7px 10px;border-radius:8px;background:#e8f5e9;color:#1b5e20;font-size:.84rem}.qr-twopill{background:#6a1b9a;color:#fff;border-radius:5px;padding:1px 7px;font-weight:700}'+
+  '.qr-unm{margin:8px 0 2px;padding:9px 11px;border-radius:9px;background:#fff8e1;border:2px solid #f9a825;font-size:.84rem}.qr-unm-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:7px 0;border-top:1px dashed #e0c36a}.qr-unm-row select{max-width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:8px;font-size:.85rem}'+
+  '.qr-from{margin-top:3px;font-size:.76rem;color:#2e7d32}.qr-two{margin-top:4px;padding:4px 7px;border-radius:6px;background:#6a1b9a;color:#fff;font-size:.78rem;font-weight:700}.qr-note{margin-top:4px;font-size:.76rem;color:#555;white-space:pre-wrap}.kd-att.qr-abs{background:#fdecea}.kd-att.qr-abs b{color:#c62828}'+
+  '.sh-pill{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#e3f2fd;color:#0d47a1;font-size:.7rem;font-weight:700;white-space:nowrap}.sh-pill.late{background:#fff3e0;color:#e65100}.sh-pill.miss{background:#eceff1;color:#546e7a}'+
+  '.att27-panel{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:#fff;border:2px solid #ef9a9a;box-shadow:var(--shadow)}.att27-panel.two{border-color:#ce93d8}.att27-h{font-weight:800;font-size:.9rem;color:#1f2d4d;margin-bottom:6px}.att27-h span{font-weight:400;font-size:.76rem;color:#777;margin-left:8px}'+
+  '.att27-chip{display:inline-block;margin:3px;padding:4px 9px;border-radius:7px;font-size:.8rem;font-weight:700;background:#f5f5f5;color:#9e9e9e;text-decoration:line-through;text-decoration-color:#e57373}.att27-chip small{display:block;font-size:.66rem;font-weight:400;text-decoration:none}.att27-chip.t{background:#f3e5f5;color:#4a148c;text-decoration:none}';
+  document.head.appendChild(s);
+})();
 
 // ===== Google OAuth 認証 =====
 var GOOGLE_CLIENT_ID = '507665878396-qrsnv9efa02kaqfpsrbpi9ft8pnj3c96.apps.googleusercontent.com';
