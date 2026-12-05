@@ -6746,7 +6746,66 @@ function callListen(){
 // 2回目の架電（12/5 森下さん）：QRで回答していない人に、1回目と同じ担当がもう一度かける。
 //   2回目の「かけた・不在・留守電」は r2state・r2by・r2at・r2fu に分けて置き、1回目の記録は残す。
 //   画面の上のボタンで「1回目の架電リスト」と「2回目（QR未回答の人）」を切りかえる。
-function callRound(){if(!callF.round){var v=0;try{v=+localStorage.getItem('kd_round');}catch(e){}callF.round=v===1?1:2;}return callF.round;}
+function callRound(){if(!callF.round){var v=0;try{v=+localStorage.getItem('kd_round');}catch(e){}callF.round=v===1?1:v===3?3:2;}return callF.round;}
+// 上の切りかえボタン（1回目・2回目・回答があった人）
+function callRoundSw(allRows){
+  var R=callRound(),r2n=allRows.filter(callR2Target).length;
+  var an=allRows.filter(function(r){var t=CALL.st[r.id]||{};return !!(t.att||t.attChg);}).length;
+  return '<div class="kd-round"><button class="'+(R===1?'on':'')+'" onclick="callSetRound(1)">📞 1回目の架電リスト<small>全員・11/27まで</small></button>'+
+    '<button class="'+(R===2?'on':'')+'" onclick="callSetRound(2)">🔁 2回目：QR未回答の人にかける<small>いまの対象 '+r2n+'人</small></button>'+
+    '<button class="ans'+(R===3?' on':'')+'" onclick="callSetRound(3)">✅ 回答があった人を見る<small>いま '+an+'人</small></button></div>';
+}
+// 回答があった人の一覧（12/5 森下さん「返答あった人もリストで確認したい」）：QR・電話で出欠が分かった人を1行ずつ
+var ansF={k:'',q:''};
+function callAnsFinal(s){return s.attChg||s.att||'';}
+function callAnsKind(a){return /欠席/.test(a)&&!/出席/.test(a)?'abs':/とも出席|本編・懇親会/.test(a)?'both':/本編/.test(a)?'main':/懇親会/.test(a)?'party':'other';}
+function callAnsRender(root,rows){
+  var all=rows.filter(function(r){var s=CALL.st[r.id]||{};return !!(s.att||s.attChg);});
+  var cnt={both:0,main:0,party:0,abs:0,two:0,tel:0};
+  all.forEach(function(r){var s=CALL.st[r.id]||{},k=callAnsKind(callAnsFinal(s));if(cnt[k]!==undefined)cnt[k]++;if(s._qr&&qrIsTwo(s._qr))cnt.two++;if(s.attChg||!s._qrInj)cnt.tel++;});
+  var q=callNorm(ansF.q).toLowerCase();
+  var list=all.filter(function(r){
+    var s=CALL.st[r.id]||{},k=callAnsKind(callAnsFinal(s));
+    if(ansF.k==='two'){if(!(s._qr&&qrIsTwo(s._qr)))return false;}
+    else if(ansF.k==='tel'){if(!(s.attChg||!s._qrInj))return false;}
+    else if(ansF.k&&k!==ansF.k)return false;
+    if(q){var hay=callNorm([r.company,r.person,r.gyoshu,callCaller(r),s._qr&&s._qr.names].join(' ')).toLowerCase();if(hay.indexOf(q)<0)return false;}
+    return true;
+  });
+  var chip=function(k,label,n){return '<button class="'+(ansF.k===k?'on':'')+'" onclick="ansF.k=\''+k+'\';callRender()">'+label+' <b>'+n+'</b></button>';};
+  var head='<div class="kd-head">'+callRoundSw(rows)+qrReviewHtml()+
+    '<h2>✅ 回答があった人<small style="font-size:.65rem;color:#999;font-weight:400;margin-left:8px">画面の版 12/5</small></h2>'+
+    '<p class="kd-lead">QRコードか電話で、出欠の回答があった人の一覧です（電話で聞いた「変更出欠」があれば、そちらを出しています）。押すとその人のカードを開きます。</p>'+
+    '<div class="ka-sum"><span>回答 <b>'+all.length+'</b> 人</span><span class="g">🎤 本編に出席 <b>'+(cnt.both+cnt.main)+'</b></span><span class="g">🍻 懇親会に出席 <b>'+(cnt.both+cnt.party)+'</b></span><span class="r">❌ 欠席 <b>'+cnt.abs+'</b></span>'+(cnt.two?'<span class="y">👥 2名希望 <b>'+cnt.two+'</b>（人数に入れていません）</span>':'')+'</div>'+
+    qrHeadHtml()+
+    '<a class="kd-manual" style="background:#1b5e20" href="https://docs.google.com/spreadsheets/d/1x47VaWKngYcdpLjlzwBav0Ii7AmI1MVVgp79RAR5MIY/edit?gid=1806225474#gid=1806225474" target="_blank" rel="noopener">📋 業者の出欠回答（QRコードの回答のスプシ）を開く</a>'+
+    '<div class="ka-chips">'+chip('','すべて',all.length)+chip('both','本編・懇親会とも',cnt.both)+chip('main','本編のみ',cnt.main)+chip('party','懇親会のみ',cnt.party)+chip('abs','欠席',cnt.abs)+chip('two','👥 2名希望',cnt.two)+chip('tel','📞 電話・手入力',cnt.tel)+'</div>'+
+    '<div class="kd-ctl"><input id="ka-q" placeholder="🔍 会社名・お名前・担当で探す" value="'+esc(ansF.q)+'" oninput="if(event.isComposing||window._clComp)return;ansF.q=this.value;clearTimeout(window._clq);window._clq=setTimeout(function(){if(window._clComp)return;var p=document.getElementById(\'ka-q\');var pos=p?p.selectionStart:0;callRender();var n=document.getElementById(\'ka-q\');if(n){n.focus();n.setSelectionRange(pos,pos);}},350)"></div>'+
+    '<div class="kd-sub" style="margin-top:6px">表示中 '+list.length+'人</div></div>';
+  var rowsH=list.map(function(r){
+    var s=CALL.st[r.id]||{},a=callAnsFinal(s),k=callAnsKind(a),qr=s._qr;
+    var src=s.attChg?'📞 変更出欠（電話など）':s._qrInj&&qr?'📮 QR '+esc(String(qr.ts||'').replace(/^\d{4}\//,'').replace(/:\d\d$/,'')):'📞 電話など（手入力）';
+    var who=qr&&qr.names&&callNorm(qr.names)!==callNorm(r.person||'')?'<div class="ka-qn">QRの回答者：'+esc(qr.names)+'</div>':'';
+    var note=qr&&qr.note&&!/^(無し|なし|特にありません。?|特になし)$/.test(String(qr.note).trim())?'<div class="ka-note">💬 '+esc(qr.note)+'</div>':'';
+    return '<div class="ka-row" onclick="callAnsOpen(\''+r.id+'\')"><div class="ka-no">No.'+r.no+'</div>'+
+      '<div class="ka-who"><b>'+esc(r.company||'')+'</b><span>'+esc(r.person||'')+(r.role?'（'+esc(r.role)+'）':'')+'</span>'+who+note+'</div>'+
+      '<div class="ka-att '+k+'">'+esc(a)+(qr&&qrIsTwo(qr)?'<i>👥 2名希望</i>':'')+'</div>'+
+      '<div class="ka-src">'+src+'<br><span>担当 '+esc(callCaller(r)||'—')+'</span></div></div>';
+  }).join('');
+  root.innerHTML='<div id="kd-headwrap">'+head+'</div>'+(list.length?'<div class="ka-list">'+rowsH+'</div>':'<div class="kd-empty">条件に合う人がいません</div>');
+}
+function callAnsOpen(id){var r=CALL.rows[id];if(!r)return;openModal('<div style="max-width:560px">'+callCard(r)+'</div><div class="fbtns"><button class="btn btn-gray" onclick="cm();callRender()">閉じる</button></div>');}
+(function(){var s=document.createElement('style');s.textContent=
+'.kd-round button.ans.on{border-color:#2e7d32;background:#2e7d32}'+
+'.ka-sum{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.ka-sum span{padding:6px 10px;border-radius:8px;background:#f5f5f5;font-size:.88rem}.ka-sum .g{background:#e8f5e9;color:#1b5e20}.ka-sum .r{background:#ffebee;color:#b71c1c}.ka-sum .y{background:#fff8e1;color:#6d4c00}'+
+'.ka-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}.ka-chips button{padding:8px 12px;border:1px solid var(--line);border-radius:20px;background:#fff;font-size:.85rem;cursor:pointer}.ka-chips button.on{background:#2e7d32;border-color:#2e7d32;color:#fff}'+
+'.ka-list{background:#fff;border-radius:12px;box-shadow:var(--shadow);overflow:hidden}'+
+'.ka-row{display:grid;grid-template-columns:64px 1fr 190px 170px;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid #eee;cursor:pointer}.ka-row:first-child{border-top:none}.ka-row:hover{background:#fafafa}'+
+'.ka-no{color:#999;font-size:.8rem}.ka-who b{display:block;font-size:.95rem}.ka-who span{font-size:.85rem;color:#555}.ka-qn{font-size:.76rem;color:#e65100;margin-top:2px}.ka-note{font-size:.76rem;color:#555;margin-top:3px;white-space:pre-wrap}'+
+'.ka-att{font-weight:800;font-size:.88rem;padding:6px 8px;border-radius:8px;text-align:center}.ka-att.both,.ka-att.main,.ka-att.party{background:#e8f5e9;color:#1b5e20}.ka-att.abs{background:#ffebee;color:#b71c1c}.ka-att i{display:block;font-style:normal;font-weight:400;font-size:.74rem;color:#6d4c00;margin-top:2px}'+
+'.ka-src{font-size:.78rem;color:#555}.ka-src span{color:#888}'+
+'@media(max-width:700px){.ka-row{grid-template-columns:1fr auto;gap:4px 8px}.ka-no{grid-column:1/3}.ka-att{grid-column:2;grid-row:2}.ka-who{grid-row:2}.ka-src{grid-column:1/3}}';
+document.head.appendChild(s);})();
 function callSetRound(n){callF.round=n;try{localStorage.setItem('kd_round',String(n));}catch(e){}callF.state='';callRender();scrollTo(0,0);}
 function callSt(id){var s=CALL.st[id]||{};if(callRound()!==2)return s;var v=Object.assign({},s);v.state=s.r2state||'';v.by=s.r2by||'';v.at=s.r2at||'';v.fu=s.r2fu||'';v._r1=s;return v;}
 // 2回目にかける相手：かける相手（不要・不動産部を除く）のうち、QRでも電話でも出欠の回答がまだの人。2回目にかけ始めた人は、回答が来ても残す
@@ -6778,8 +6837,8 @@ function callMark(id,kind){
 }
 function callTelLink(tel){return 'tel:'+String(tel||'').replace(/[^0-9+]/g,'');}
 // 架電リストの検索欄：日本語の変換中は検索・描き直しをしない。変換が終わったら検索する（11/30 森下さん「れんで勝手に検索される」）
-document.addEventListener('compositionstart',function(e){if(e.target&&e.target.id==='kd-q'){window._clComp=1;clearTimeout(window._clq);}},true);
-document.addEventListener('compositionend',function(e){if(e.target&&e.target.id==='kd-q'){window._clComp=0;e.target.dispatchEvent(new Event('input'));}},true);
+document.addEventListener('compositionstart',function(e){if(e.target&&/^k[da]-q$/.test(e.target.id)){window._clComp=1;clearTimeout(window._clq);}},true);
+document.addEventListener('compositionend',function(e){if(e.target&&/^k[da]-q$/.test(e.target.id)){window._clComp=0;e.target.dispatchEvent(new Event('input'));}},true);
 function callRender(opt){
   opt=opt||{};
   var root=document.getElementById('call-root');if(!root)return;
@@ -6792,6 +6851,7 @@ function callRender(opt){
   if(!rows.length){root.innerHTML='<div class="kd-empty">架電リストがまだありません</div>';return;}
   // 最初は全員を表示（ほかの人の担当も見られるように。11/26 森下さん）。自分の担当は先頭に並べる
   if(callF.who===null){callF.who='';}
+  if(callRound()===3){callAnsRender(root,rows);return;}
   var R2=callRound()===2, allRows=rows;
   if(R2)rows=rows.filter(callR2Target);
   var callRows=rows.filter(function(r){return !r.noCall;}), ncRows=rows.length-callRows.length;
@@ -6825,9 +6885,7 @@ function callRender(opt){
     if(q){var hay=callNorm([r.company,r.person,r.gyoshu,r.role,r.tel,r.staff,s.note].join(' ')).toLowerCase();if(hay.indexOf(q)<0)return false;}
     return true;
   });
-  var r2n=allRows.filter(callR2Target).length;
-  var roundSw='<div class="kd-round"><button class="'+(R2?'':'on')+'" onclick="callSetRound(1)">📞 1回目の架電リスト<small>全員・11/27まで</small></button>'+
-    '<button class="'+(R2?'on':'')+'" onclick="callSetRound(2)">🔁 2回目：QR未回答の人にかける<small>いまの対象 '+r2n+'人</small></button></div>';
+  var roundSw=callRoundSw(allRows);
   var r2help='<p class="kd-lead"><b>2回目の架電</b>：招待状のQRコードで、まだ出欠を回答していない人だけを出しています。<b>1回目と同じ担当の人</b>がかけてください。QRで回答が届くと、その人はこのリストから自動で消えます（2回目にかけ始めた人は残ります）。<br>電話で出欠を聞けたら「変更出欠」に入れてください。QRからの回答もお願いしてください。<br>2回目の「かけた・不在」は、1回目の記録とは別に残ります。1回目の記録は、上の「📞 1回目の架電リスト」で見られます。</p>';
   var head='<div class="kd-head">'+roundSw+qrReviewHtml()+'<h2>'+(R2?'🔁 2回目の架電（QR未回答の人）':'📞 招待状の事前連絡（架電リスト・1回目）')+'<small style="font-size:.65rem;color:#999;font-weight:400;margin-left:8px">画面の版 12/5</small></h2>'+
     (R2?'<div class="kd-r2lead">'+r2help+'</div>':'')+
