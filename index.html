@@ -915,6 +915,7 @@ a{color:var(--red)}
       <button class="btn btn-r" onclick="saveRoster()">💾 保存</button>
       <button class="btn btn-gray" onclick="openAddRosterModal()">＋ 追加</button>
       <button class="btn btn-gray" onclick="printRosterPDF()">🖨 受付簿を印刷</button>
+      <a class="btn btn-gray" style="text-decoration:none;background:#e8f5e9;color:#1b5e20;border:1px solid #81c784" href="https://docs.google.com/spreadsheets/d/1J1z9Vh-L9u1A_I5g1q_TDqxdLcRTlLmqWCfCBNb49ko/edit?gid=0" target="_blank" rel="noopener">📋 社員の出欠表（波多野さんのスプシ）を開く</a>
       <span id="roster-stats" style="font-size:.82rem;color:var(--sub);align-self:center"></span>
     </div>
   </div>
@@ -6835,6 +6836,7 @@ function callRender(opt){
     (R2?'<div class="kd-tot"><span>🔁 2回目にかける相手 <b>'+callRows.length+'</b> 人</span><span>✅ かけた <b>'+done+'</b></span><span>📵 不在・かけ直し <b>'+abs+'</b></span><span>⬜ まだ <b>'+(callRows.length-done-abs)+'</b></span><span>（'+pct+'%）</span><span style="color:#777">QRで回答済み・1回目の相手 '+allRows.filter(function(x){return !x.noCall;}).length+'人中 '+allRows.filter(function(x){if(x.noCall)return false;var t=CALL.st[x.id]||{};return !!(t.att||t.attChg);}).length+'人</span></div>':
     '<div class="kd-tot"><span>📨 招待状の相手 合計 <b>'+(callRows.length+rows.filter(function(x){return x.noCall&&/不動産/.test(x.caller);}).length)+'</b> 人</span><span>✅ かけた <b>'+done+'</b></span><span>📵 不在・かけ直し <b>'+abs+'</b></span><span>⬜ まだ <b>'+(callRows.length-done-abs)+'</b></span><span>かける相手 <b>'+callRows.length+'</b> 人（'+pct+'%）</span><span style="color:#e65100">❓ 出欠の回答がまだ <b>'+rows.filter(function(x){var t=callSt(x.id);return !(t.att||t.attChg);}).length+'</b> 人</span><span style="color:#777">＋不要（案内状を別送） '+rows.filter(function(x){return x.noCall&&!/不動産/.test(x.caller);}).length+' 人</span></div>')+qrHeadHtml()+
     // 電話対応マニュアル（PDF）を開く・保存する（11/26 森下さん）
+    '<a class="kd-manual" style="background:#1b5e20" href="https://docs.google.com/spreadsheets/d/1x47VaWKngYcdpLjlzwBav0Ii7AmI1MVVgp79RAR5MIY/edit?gid=1806225474#gid=1806225474" target="_blank" rel="noopener">📋 業者の出欠回答（QRコードの回答のスプシ）を開く</a>'+
     '<a class="kd-manual" href="261126_招待状の事前連絡_電話対応マニュアル.pdf" target="_blank" rel="noopener" download>📄 電話対応マニュアル（PDF）を開く・ダウンロード</a>'+
     '<div class="kd-view"><button class="'+(callF.who===''?'on':'')+'" onclick="callF.who=\'\';callRender()">👥 全員の担当を見る</button>'+
       (me?'<button class="'+(callF.who===me?'on':'')+'" onclick="callF.who=\''+me+'\';callRender()">⭐ 自分の担当だけ</button>':'')+'</div>'+
