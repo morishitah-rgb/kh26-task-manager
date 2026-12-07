@@ -7066,7 +7066,7 @@ function qrMatch(k,r){
   if(!cand.length){var all=Object.keys(CALL.rows).map(function(k){return CALL.rows[k];}).filter(pm);return all.length===1?all[0].id:null;}
   return cand.length===1?cand[0].id:null;
 }
-var QR_UNMATCHED=[], QR_REVIEW=[], QR_DEC={}, QR_EXTRA=[];
+var QR_UNMATCHED=[], QR_REVIEW=[], QR_DEC={}, QR_EXTRA=[], REVIEW_MANUAL={};
 // 名簿のだれとも結べなかったQRの回答（名簿にいない人など）。「入れない」と決めたものは除く（12/5 森下さん「回答があった人の数に足して」）
 function qrExtraList(){return QR_EXTRA.filter(function(r){return (QR_DEC[r._k+'_new']||{}).d!=='out';});}
 // 要検討の判断（入れる／入れない）を全員で共有する：kh2027_review/{回答のキー}_{new|two} ＝ {d:'in'|'out', by, at}
@@ -7084,7 +7084,7 @@ function qrReviewHtml(closed){
     '<div class="kd-sub" style="margin:6px 0">招待状の名簿にいない人（新しい人）と、1つの会社で2人の名前を書いた回答です。ここで決めるまでは、座席・名簿には「希望」として扱います。</div>';
   QR_REVIEW.forEach(function(x){
     var r=x.r,key=r._k+'_'+x.kind,dc=QR_DEC[key]||{};
-    var what=x.kind==='new'?(x.row?'🆕 名簿と別の人が回答（名簿では No.'+x.row.no+' '+esc(x.row.person)+' の行に付けています）':'🆕 名簿にいない人（新しい人）'):'👥 1社で2名の希望';
+    var what=x.manual?'📝 チャットなどで追加の希望（QRの回答ではありません）':x.kind==='new'?(x.row?'🆕 名簿と別の人が回答（名簿では No.'+x.row.no+' '+esc(x.row.person)+' の行に付けています）':'🆕 名簿にいない人（新しい人）'):'👥 1社で2名の希望';
     h+='<div class="qr-rev-row'+(dc.d==='in'?' in':dc.d==='out'?' out':'')+'"><div class="qr-rev-who"><b>'+esc(r.company||'')+'</b>　'+esc(r.names||'')+'<div class="kd-sub">'+what+'｜'+esc(qrAttOf(r))+(dc.d?'｜'+(dc.d==='in'?'✅ 入れる':'⛔ 入れない')+'（'+esc(dc.by||'')+' '+esc(dc.at||'')+'）':'')+'</div>'+(dc.note?'<div class="qr-rev-note">📝 '+esc(dc.note)+'</div>':'')+'</div>'+
       '<div class="qr-rev-btn"><button class="'+(dc.d==='in'?'on-in':'')+'" onclick="qrDecide(\''+key+'\',\'in\')">✅ 入れる</button><button class="'+(dc.d==='out'?'on-out':'')+'" onclick="qrDecide(\''+key+'\',\'out\')">⛔ 入れない</button></div></div>';
   });
@@ -7111,6 +7111,12 @@ function qrApply(){
     if(qrIsTwo(r))QR_REVIEW.push({r:r,kind:'two',row:row||null});
     if(!id||!CALL.rows[id]){QR_EXTRA.push(r);if(SHEETLINK[k]!=='_none')QR_UNMATCHED.push(r);return;}
     if(!best[id]||qrTs(r)>=qrTs(best[id]))best[id]=r;
+  });
+  // QR以外で連絡があった追加の希望（チャットなど）も、要検討に保留で並べる（12/7 森下さん「はましんの3人目は保留。最終でリストに入れるか決める」）
+  Object.keys(REVIEW_MANUAL||{}).forEach(function(k){
+    var m=REVIEW_MANUAL[k];if(!m)return;
+    var r={_k:'m_'+k,company:m.company||'',names:m.names||'',main:m.main||'',party:m.party||'',note:m.note||''};
+    QR_REVIEW.push({r:r,kind:'new',row:null,manual:true});
   });
   Object.keys(best).forEach(function(id){
     var s=CALL.st[id]||(CALL.st[id]={}),r=best[id];
@@ -7155,6 +7161,7 @@ function qrListen(){
   fbDB.ref('kh2027_sheet').on('value',function(snap){var v=snap.val()||{};SHEET={vendor:v.vendor||{},staff:v.staff||{},at:v.at||0,atText:v.atText||''};sheetLoaded=true;qrApply();qrRerender();});
   fbDB.ref('kh2027_sheetlink').on('value',function(snap){SHEETLINK=snap.val()||{};qrApply();qrRerender();});
   fbDB.ref('kh2027_review').on('value',function(snap){QR_DEC=snap.val()||{};qrRerender();});
+  fbDB.ref('kh2027_reviewManual').on('value',function(snap){REVIEW_MANUAL=snap.val()||{};qrApply();qrRerender();});
 }
 // ----- 社員：出欠表（〇・×）→ 名簿・座席表 -----
 // 〇＝本編出席。懇親会は、〇で「帰宅時間（早退）」が空なら出席、帰宅時間が書いてあれば欠席（パートさんなど）。×＝どちらも欠席。空＝未回答。
