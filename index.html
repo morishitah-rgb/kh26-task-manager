@@ -3904,6 +3904,8 @@ var SEAT_LAYOUT27_ON=false;
 // 2027期：席を置かない所（11/1 森下さんのオレンジの線）。A1・A2・A19・A20と、9〜12列のA・B列
 var SKIP27={r0c0:1,r0c1:1,r0c18:1,r0c19:1,r0c8:1,r0c9:1,r0c10:1,r0c11:1,r1c8:1,r1c9:1,r1c10:1,r1c11:1};
 var AISLE27=0;
+// D列とE列の間の大きめの通路（12/7 コンコルド下見②：約115cm。H列とI列の間は広くしない。5人がけは窮屈なのでやめた）
+var AISLE_DE=28;
 // 2027年1月 ホテルコンコルド浜松 2F雲海の間（スクール形式250席・野澤様 10/19レイアウト案）
 // 行A〜L＝スクリーン側から後方へ12列、各行5ブロック（左→右）、[席数,配置(L/C/R)]
 // 図面（ステージが左）を90°回して、スクリーンを上にしている。図面の下（扉側）がアプリの左、図面の上がアプリの右。
@@ -4056,14 +4058,14 @@ function renderSeating(){
         entryCell.title='出入口';
         entryCell.innerHTML='<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;background:#e67e22;color:#fff;font-size:.85rem">🚪</span>';
       }
-      if(useL27&&r===3)entryCell.style.marginBottom=AISLE27+'px';
+      if(r===3)entryCell.style.marginBottom=(useL27?AISLE27:AISLE_DE)+'px';
       entryLabels.appendChild(entryCell);
     }
     // 行ラベル（丸背景で視認性アップ）
     var lbl=document.createElement('div');
     lbl.style.cssText='height:'+SEAT_H+'px;display:flex;align-items:center;justify-content:center;width:26px';
     lbl.innerHTML='<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--navy,#1F3A5F);color:#fff;font-weight:800;font-size:.82rem">'+(ROW_LABELS[r]||r)+'</span>';
-    if(useL27&&r===3)lbl.style.marginBottom=AISLE27+'px';
+    if(r===3&&!is26)lbl.style.marginBottom=(useL27?AISLE27:AISLE_DE)+'px';
     rowLabels.appendChild(lbl);
 
     // 各ブロックに行ラッパーを追加
@@ -4077,7 +4079,7 @@ function renderSeating(){
         wrap.style.minHeight=SEAT_H+'px';
         if(r===3)wrap.style.marginBottom=AISLE27+'px';  // 図面のD列とE列の間の通路（1200）
         wrap.style.justifyContent=lay27[1]==='L'?'flex-start':lay27[1]==='R'?'flex-end':'center';
-      }
+      }else if(!is26&&r===3){wrap.style.marginBottom=AISLE_DE+'px';}  // D列とE列の間の大きめの通路（12/7 下見）
       binfo[2].forEach(function(c0){
         var c=c0;
         if(!is26&&!lay27&&SKIP27['r'+r+'c'+c0]){var _sk=document.createElement('div');_sk.style.cssText='width:'+SEAT_W+'px;height:'+SEAT_H+'px;flex-shrink:0';wrap.appendChild(_sk);return;}
@@ -4467,6 +4469,8 @@ function printSeating(){
       });
     });
     rows+='<tr>'+cells+'</tr>';
+    // D列とE列の間の大きめの通路（約115cm。12/7 コンコルド下見②）
+    if(!is26&&r===3)rows+='<tr><td colspan="99" style="height:14px;text-align:center;font-size:8px;font-weight:700;color:#8a6d00;background:#fff8dc;border-radius:4px">⇔ 通路（約115cm）</td></tr>';
     if(useL27&&r===3)rows+='<tr><td colspan="40" style="height:14px;font-size:8px;color:#888;text-align:center;letter-spacing:4px">通　路</td></tr>';
   }
 
