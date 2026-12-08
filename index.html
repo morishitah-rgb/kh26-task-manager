@@ -2668,7 +2668,7 @@ function taskCardHtml(t,dtype,childDepth){
       '<div class="k2-meta">'+metaHtml+'</div>'+
       (dtype==='supply'&&t.qty?'<div style="font-size:.76rem;color:var(--sub);margin-bottom:4px">数量：'+esc(t.qty)+'</div>':'')+
       (t.memo
-        ?'<div class="k2-memo" '+ie+'\'memo\',\''+dtype+'\')" title="クリックでメモ編集">📝 '+esc(t.memo)+'</div>'
+        ?'<div class="k2-memo" '+ie+'\'memo\',\''+dtype+'\')" title="クリックでメモ編集">📝 '+memoLinkHtml(t.memo)+'</div>'
         :'<div class="k2-memo-add" '+ie+'\'memo\',\''+dtype+'\')" title="クリックでメモ追加">＋ メモ</div>'
       )+
     '</div>'+
@@ -7067,6 +7067,15 @@ function qrMatch(k,r){
   return cand.length===1?cand[0].id:null;
 }
 var QR_UNMATCHED=[], QR_REVIEW=[], QR_DEC={}, QR_EXTRA=[], REVIEW_MANUAL={};
+// メモの中のURLを、押せばすぐ開くボタンにする（12/8 森下さん「URLもそのときすぐひらけるように」）
+function memoLinkHtml(s){
+  var parts=String(s||'').split(/(https?:\/\/[^\s　）)」]+)/);
+  return parts.map(function(p,i){
+    if(i%2===0)return esc(p);
+    var u=esc(p),lb=/script\.google\.com/.test(p)?'アプリを開く':/docs\.google\.com\/spreadsheets/.test(p)?'表を開く':'リンクを開く';
+    return '<a href="'+u+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="display:inline-block;margin:2px 2px;padding:3px 10px;border-radius:999px;background:#1a73e8;color:#fff;font-weight:700;text-decoration:none;font-size:.8rem">🔗 '+lb+'</a>';
+  }).join('');
+}
 // 名簿のだれとも結べなかったQRの回答（名簿にいない人など）。「入れない」と決めたものは除く（12/5 森下さん「回答があった人の数に足して」）
 function qrExtraList(){return QR_EXTRA.filter(function(r){return (QR_DEC[r._k+'_new']||{}).d!=='out';});}
 // 要検討の判断（入れる／入れない）を全員で共有する：kh2027_review/{回答のキー}_{new|two} ＝ {d:'in'|'out', by, at}
