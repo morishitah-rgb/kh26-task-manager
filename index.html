@@ -5809,6 +5809,10 @@ function vrCss(){
   '.vr-note{font-size:.76rem;color:#555;max-width:260px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}'+
   '.vr-adr{font-size:.76rem;color:#555;min-width:150px;max-width:210px}.vr-t td.vr-stf{white-space:nowrap;font-size:.8rem}'+
   '.vr-t td.vr-cks{white-space:nowrap}.vr-chk{display:flex;align-items:center;gap:4px;font-size:.74rem;color:#444;margin:1px 0}.vr-chk input{width:17px;height:17px;accent-color:#C8232A}'+
+  // 出欠の札（12/15 森下さん「参加なのか回答のチェックなのか分かりづらい」）
+  '.vr-att{display:flex;align-items:center;gap:6px;margin:2px 0}.vr-att small{font-size:.72rem;color:#555;width:5.2em;white-space:nowrap}.vr-pill{display:inline-block;min-width:4.2em;text-align:center;font-size:.76rem;font-weight:800;padding:3px 8px;border-radius:999px}'+
+  '.vr-pill.ok{background:#e8f5e9;color:#1b5e20;border:1px solid #a5d6a7}.vr-pill.ng{background:#ffebee;color:#b71c1c;border:1px solid #ef9a9a}.vr-pill.na{background:#fff3e0;color:#e65100;border:1px solid #ffcc80}.vr-pill.uk{background:#f3f3f3;color:#666;border:1px solid #ddd}'+
+  '.vr-src{font-size:.66rem;color:#888;margin-top:2px}.vr-inv{margin-top:6px;padding-top:5px;border-top:1px dashed #ddd}.vr-inv{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}.vr-inv>span{font-size:.66rem;color:#999;width:100%}.vr-inv .vr-chk{font-size:.68rem;color:#888}.vr-inv .vr-chk input{width:14px;height:14px;accent-color:#999}'+
   '.vr-act{white-space:nowrap}.vr-act button{border:1px solid #d6d1c6;background:#fff;border-radius:6px;padding:4px 8px;font-size:.75rem;cursor:pointer}.vr-act button.del{color:#C8232A}'+
   '.vr-empty{padding:28px;text-align:center;color:var(--sub)}'+
   '@media(max-width:700px){.vr-wrap{max-height:none;background:none;box-shadow:none;overflow:visible}.vr-t{min-width:0}.vr-t thead{display:none}.vr-t,.vr-t tbody,.vr-t tr,.vr-t td{display:block;width:100%}'+
@@ -5865,14 +5869,40 @@ function renderVendors(){
       '<td>'+(v.tel?'<a class="vr-tel" href="'+vrTel(v.tel)+'">📞 '+esc(v.tel)+'</a>':'<span class="vr-sub">電話なし</span>')+(v.email?'<div class="vr-mail">✉️ '+esc(v.email)+'</div>':'')+'</td>'+
       '<td><div class="vr-adr">'+esc(v.address||'')+'</div></td>'+
       '<td><div class="vr-note" title="'+esc(v.note||'')+'">'+esc(v.note||'')+'</div></td>'+
+      (curPeriod!=='2026'?vrAttCell27(v):
       '<td class="vr-cks"><label class="vr-chk"><input type="checkbox" '+(v.main?'checked':'')+' onchange="toggleVendorMain(\''+v.id+'\',this.checked)">本編</label>'+
         '<label class="vr-chk"><input type="checkbox" '+(v.party?'checked':'')+' onchange="toggleVendorParty(\''+v.id+'\',this.checked)">懇親会</label>'+
         // 架電リストの回答があれば、そちらで座席が決まる（11/28）
-        (function(){var a=curPeriod!=='2026'?vendorAns27(v):null;var id=a?vendorCallId27(v):null,q=id&&CALL.st[id]?CALL.st[id]._qr:null;return a?'<div style="font-size:.7rem;font-weight:700;color:'+(/出席/.test(a)?'#2e7d32':'#c62828')+';margin-top:3px;white-space:nowrap">回答：'+esc(a)+'</div>'+(q&&qrIsTwo(q)?'<div class="qr-two" style="font-size:.66rem;padding:2px 5px">👥 2名希望（未確定）</div>':''):'';})()+'</td>'+
+        (function(){var a=curPeriod!=='2026'?vendorAns27(v):null;var id=a?vendorCallId27(v):null,q=id&&CALL.st[id]?CALL.st[id]._qr:null;return a?'<div style="font-size:.7rem;font-weight:700;color:'+(/出席/.test(a)?'#2e7d32':'#c62828')+';margin-top:3px;white-space:nowrap">回答：'+esc(a)+'</div>'+(q&&qrIsTwo(q)?'<div class="qr-two" style="font-size:.66rem;padding:2px 5px">👥 2名希望（未確定）</div>':''):'';})()+'</td>')+
       '<td class="vr-act"><button onclick="openVendorModal(\''+v.id+'\')">編集</button> <button class="del" onclick="delVendor(\''+v.id+'\')">削除</button></td>'+
     '</tr>';
   });
-  box.innerHTML='<table class="vr-t"><thead><tr><th class="c">No</th><th class="c">ランク</th><th>会社名・業種</th><th>お名前・役職</th><th>当社担当</th><th>連絡先</th><th>住所</th><th>備考</th><th class="c">出席</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>';
+  box.innerHTML='<table class="vr-t"><thead><tr><th class="c">No</th><th class="c">ランク</th><th>会社名・業種</th><th>お名前・役職</th><th>当社担当</th><th>連絡先</th><th>住所</th><th>備考</th><th class="c">'+(curPeriod!=='2026'?'出欠（回答）':'出席')+'</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+// 2027期の業者名簿の「出欠（回答）」の欄：本編・懇親会を「出席／欠席／未回答」の札で見せる。
+// チェックボックスは「招待する（回答がまだの人を座席に入れるか）」の設定として、下に小さく分けて置く（12/15 森下さん）
+function vrAttCell27(v){
+  var a=vendorAns27(v),src='',m,p,two='';
+  var pill=function(s){var c=s==='出席'?'ok':s==='欠席'?'ng':s==='未回答'?'na':'uk';return '<span class="vr-pill '+c+'">'+(s==='出席'?'✓ 出席':s==='欠席'?'✕ 欠席':s==='未回答'?'❓ 未回答':s)+'</span>';};
+  if(a===null){ // 架電リストにいない人（あとから足した2人目など）は、名簿の設定で見る
+    m=v.main?'出席':'欠席';p=v.party?'出席':(/懇親会の出欠は未確認/.test(v.note||'')?'未確認':'欠席');
+    src=/[23２３]名参加OK/.test(v.note||'')?'👥 追加の方（名簿で設定）':'名簿で設定';
+  }else if(a===''){
+    m=v.main?'未回答':'欠席';p=v.party?'未回答':'欠席';src='まだ回答がありません';
+  }else{
+    m=/本編/.test(a)?'出席':'欠席';p=/懇親会/.test(a)?'出席':'欠席';
+    var id=vendorCallId27(v),s=id?CALL.st[id]||{}:{};
+    src=s.attChg?'📞 電話などで確定':s._qrInj?'📮 QRで回答':'📞 電話などで回答';
+    if(s._qr&&qrIsTwo(s._qr))two='<div class="qr-two" style="font-size:.66rem;padding:2px 5px">👥 2名希望（未確定）</div>';
+  }
+  return '<td class="vr-cks">'+
+    '<div class="vr-att"><small>🎤 本編</small>'+pill(m)+'</div>'+
+    '<div class="vr-att"><small>🍻 懇親会</small>'+pill(p)+'</div>'+
+    '<div class="vr-src">'+esc(src)+'</div>'+two+
+    '<div class="vr-inv" title="回答がまだの人を、座席表・懇親会の席に入れておくかの設定です（回答が来たら回答のほうが優先されます）"><span>招待の設定</span>'+
+      '<label class="vr-chk"><input type="checkbox" '+(v.main?'checked':'')+' onchange="toggleVendorMain(\''+v.id+'\',this.checked)">本編に招待</label>'+
+      '<label class="vr-chk"><input type="checkbox" '+(v.party?'checked':'')+' onchange="toggleVendorParty(\''+v.id+'\',this.checked)">懇親会に招待</label></div>'+
+  '</td>';
 }
 function toggleVendorParty(id,checked){
   var v=D.vendors.find(function(x){return x.id===id;});
