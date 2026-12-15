@@ -7275,12 +7275,15 @@ function staffKeyNo(name){var h=0,s=qrNormP(name);for(var i=0;i<s.length;i++)h=(
     rows=Object.keys(SHEET.staff||{}).map(function(k){return SHEET.staff[k];}).filter(function(r){return r&&r.name;});
     rows.forEach(function(r){
       var n=qrNormP(r.name);
-      if(!EMPLOYEES.some(function(e){return qrNormP(e.name)===n;})){
+      // 名簿で手で足した人（座席表の「人を追加」）もいれば足さない（12/15 山下真衣さん・田邉さんが2行になったため）
+      if(!EMPLOYEES.some(function(e){return qrNormP(e.name)===n;})&&!((D.seating&&D.seating.custom)||[]).some(function(c){return c&&qrNormP(c.name)===n;})){
         var no=staffKeyNo(r.name);while(EMPLOYEES.some(function(e){return e.no===no&&qrNormP(e.name)!==n;}))no++;
         EMPLOYEES.push({no:no,dept:r.team||'',name:String(r.name).replace(/[\s　]/g,''),role:'',cat:/業務委託/.test(r.team||'')?'AI業務委託':'社員',attendance:'未回答',partyAtt:'未回答',party:true,note:'出欠表から追加',_sheetOnly:true});
       }
     });
   }
+  // 出欠表から足した行と、もとからいる行が同じ人なら、足した行を外す
+  for(var j=EMPLOYEES.length-1;j>=0;j--){var _e=EMPLOYEES[j];if(_e._sheetOnly&&EMPLOYEES.some(function(x){return x!==_e&&!x._sheetOnly&&qrNormP(x.name)===qrNormP(_e.name);}))EMPLOYEES.splice(j,1);}
   var list=_ge();
   if(curPeriod==='2026'||!sheetLoaded){list.forEach(function(e){delete e._sh;});return list;}
   var by={};rows.forEach(function(r){by[qrNormP(r.name)]=r;});
