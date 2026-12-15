@@ -6307,34 +6307,61 @@ function autoArrange27(){
   showToast(msg);
 }
 
-// ===== 懇親会の自動配置（2027・島27）11/28 森下さん =====
-// 業者さんは業種がかたまらないよう、業種ごとに並べて島へ順番に配る。社員は人数の少ない島へ順に入れて人数をそろえる
+// ===== 懇親会の自動配置（2027・島27）12/15 森下さん：来賓・業種でまとめる =====
+// ・前の真ん中の島（テーブル10・11・12・14）に、来賓（社長来賓・管理本部・はましん）と社長・役員（発表者）を集める
+// ・不動産の業者さんは右の前の島（テーブル19〜21）に、不動産の社員といっしょに
+// ・ほかの業者さんは業種ごとに近くの島へ。同じ会社の人は同じ島。監督チームなどの社員を各島へ、ほかの社員は人数の少ない島へ
+// ・求職者など出欠が「未定」の人は入れない（未配置に残る）。未回答の人は入れて、見出しに数を出す
 function bq27AutoArrange(){
-  if(!confirm('懇親会の島テーブルを自動で並べ直します（島の配置はリセットされます。メインテーブルはそのまま）。\n業者さんは業種がかたまらないように、社員は各島に均等に分けます。欠席の人は入れません。\n押すたびに違う並びになります。よいですか？'))return;
+  if(!confirm('懇親会の島テーブルを自動で並べ直します（島の配置はリセットされます。メインテーブルはそのまま）。\n・前の真ん中：来賓と社長・役員\n・右の前：不動産の業者さんと不動産の社員\n・ほかは業種ごとに近くの島、同じ会社は同じ島\n欠席・未定の人は入れません。よいですか？'))return;
   var b=bq27Init();
   var onMain={};b.main.members.forEach(function(k){onMain[k]=1;});
-  var ppl=getSeatablePeople().filter(function(p){return !onMain[p.key];});
+  var nm=function(s){return String(s||'').replace(/[\s　]/g,'');};
+  var ck=function(s){return String(s||'').replace(/株式会社|有限会社|（株）|\(株\)|㈱|（有）|[\s　]/g,'');};
+  var ppl=getSeatablePeople().filter(function(p){if(onMain[p.key])return false;var e=p.isVendor?null:keyEmp27(p.key);return !(e&&e.partyAtt==='未定');});
   b.islands.forEach(function(t){t.members=[];});
-  var N=b.islands.length;
-  var gyo=function(p){var v=keyVendor27(p.key);if(!v)return '';var id=vendorCallId27(v);return String((id&&CALL.rows[id].gyoshu)||v.dept||'');};
-  // 押すたびに違う並びにする（11/28 森下さん）。決まり（業種をばらす・社員を均等に）はそのまま
-  var shuffle=function(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;};
-  // 業者：業種ごとにまとめ、業種の順も中の順もランダムにしてから、島へ1人ずつ順に配る（同じ業種が同じ島に集まらない）
-  var groups={};ppl.filter(function(p){return p.isVendor;}).forEach(function(p){var g=gyo(p);(groups[g]=groups[g]||[]).push(p);});
-  var vend=[];shuffle(Object.keys(groups)).forEach(function(g){vend=vend.concat(shuffle(groups[g]));});
-  var ord=shuffle(b.islands.map(function(t,i){return i;}));
-  vend.forEach(function(p,i){b.islands[ord[i%N]].members.push(p.key);});
-  // 社員：ランダムな順で、そのとき人数がいちばん少ない島へ（同じ数なら島もランダム）
-  var emp=shuffle(ppl.filter(function(p){return !p.isVendor;}));
-  emp.forEach(function(p){
-    var min=Infinity,cand=[];
-    b.islands.forEach(function(t,i){var n=t.members.length;if(n<min){min=n;cand=[i];}else if(n===min)cand.push(i);});
-    b.islands[cand[Math.floor(Math.random()*cand.length)]].members.push(p.key);
-  });
+  var I=function(id){return b.islands.find(function(t){return t.id===id;});};
+  var add=function(id,p){I(id).members.push(p.key);};
+  var least=function(ids){return ids.slice().sort(function(a,c){return I(a).members.length-I(c).members.length||ids.indexOf(a)-ids.indexOf(c);})[0];};
+  var gyo=function(p){var v=keyVendor27(p.key);if(!v)return '';var id=vendorCallId27(v);
+    if(!id){var base=(D.vendors||[]).find(function(x){return x!==v&&ck(x.company)===ck(v.company)&&vendorCallId27(x);});if(base)id=vendorCallId27(base);}
+    return String((id&&CALL.rows[id].gyoshu)||v.dept||'');};
+  var vno=function(p){var v=keyVendor27(p.key),m=String(v&&v.no||'').match(/\d+/);return m?+m[0]:9999;};
+  var isHama=function(p){return /浜松磐田信用金庫/.test(String(p.sub||''));};
+  var isVip=function(p){return p.isVendor&&(/^社長|^管理本部/.test(String(p.dept||''))||isHama(p));};
+  var isFudo=function(p){return p.isVendor&&!isVip(p)&&(/不動産/.test(gyo(p))||/不動産/.test(String(p.dept||'')));};
+  var TRADE=[['大工',/大工|材木|木材|プレカット/],['基礎・足場・仮設・解体',/基礎|足場|仮設|解体|産廃|セニベトン|地盤|敷地/],['外構・左官・タイル',/外構|左官|タイル|造成|エクステリア/],['設備',/給排水|電気|ガス|空調|太陽光|設備/],['屋根・外壁・塗装・サッシ',/屋根|外壁|塗装|板金|サッシ|防蟻|防水/],['内装・建材・家具・リフォーム',/内装|建材|家具|リフォーム|クリーニング|リペア|雑貨|製作/],['設計・そのほか',/./]];
+  var trade=function(p){var g=gyo(p);for(var i=0;i<TRADE.length;i++)if(TRADE[i][1].test(g))return TRADE[i][0];return '設計・そのほか';};
+  var emp=ppl.filter(function(p){return !p.isVendor;}),usedE=[];
+  var useE=function(p){usedE.push(p);};var isUsed=function(p){return usedE.indexOf(p)>=0;};
+  // ① 社長・役員（発表者）を前の真ん中の島へ
+  var EXEC=[['白都卓磨','bq11'],['藤平恭輔','bq11'],['森下周太郎','bq10'],['倉田剛','bq10'],['宇田身江子','bq12'],['川島隆義','bq12'],['山本英之','bq14'],['袴田晴久','bq14'],['三山大智','bq14']];
+  EXEC.forEach(function(x){var p=emp.find(function(e){return nm(e.name)===x[0];});if(p){add(x[1],p);useE(p);}});
+  // ② 来賓：会社ごとに、はましん→管理本部→社長来賓の順で、人数の少ない来賓の島へ（はましんはテーブル11）
+  var VIPI=['bq11','bq10','bq12','bq14'];
+  var rk=function(p){return isHama(p)?0:/^管理本部/.test(String(p.dept))?1:2;};
+  var vg={},vOrd=[];ppl.filter(isVip).sort(function(a,c){return rk(a)-rk(c)||vno(a)-vno(c);}).forEach(function(p){var k=ck(p.sub);if(!vg[k]){vg[k]=[];vOrd.push(k);}vg[k].push(p);});
+  vOrd.forEach(function(k){var g=vg[k],id=isHama(g[0])?'bq11':least(VIPI);g.forEach(function(p){add(id,p);});});
+  // ③ 不動産：右の前の島へ、会社ごとに
+  var FU=['bq19','bq20','bq21'];
+  var fg={};ppl.filter(isFudo).forEach(function(p){var k=ck(p.sub);(fg[k]=fg[k]||[]).push(p);});
+  Object.keys(fg).map(function(k){return fg[k];}).sort(function(a,c){return c.length-a.length;}).forEach(function(g){var id=least(FU);g.forEach(function(p){add(id,p);});});
+  emp.filter(function(p){return !isUsed(p)&&/不動産/.test(String(p.sub||''));}).forEach(function(p){add(least(FU),p);useE(p);});
+  // ④ ほかの業者さん：業種ごとに近くの島へ（1島に3人くらい）、同じ会社は同じ島
+  var REST=['bq13','bq15','bq16','bq17','bq18','bq1','bq2','bq3','bq4','bq5','bq6','bq7','bq8','bq9','bq22','bq23','bq24','bq25','bq26','bq27'];
+  var tg={};ppl.filter(function(p){return p.isVendor&&!isVip(p)&&!isFudo(p);}).forEach(function(p){var t=trade(p);(tg[t]=tg[t]||[]).push(p);});
+  var pos=0;
+  TRADE.forEach(function(x){var g=tg[x[0]];if(!g)return;var k=Math.max(1,Math.round(g.length/3.2));var ids=REST.slice(pos,pos+k);if(!ids.length)ids=REST.slice(-1);pos+=k;
+    var cg={};g.sort(function(a,c){return vno(a)-vno(c);}).forEach(function(p){var kk=ck(p.sub);(cg[kk]=cg[kk]||[]).push(p);});
+    Object.keys(cg).map(function(kk){return cg[kk];}).sort(function(a,c){return c.length-a.length;}).forEach(function(c){var id=least(ids);c.forEach(function(p){add(id,p);});});});
+  // ⑤ 社員：監督チームなどは業種の島へ1人ずつ、ほかの社員は人数の少ない島へ
+  var tradeIds=REST.slice(0,Math.min(pos,REST.length));if(!tradeIds.length)tradeIds=REST;
+  emp.filter(function(p){return !isUsed(p)&&/監督|エクステリア|アフター/.test(String(p.sub||''));}).forEach(function(p){add(least(tradeIds),p);useE(p);});
+  var others=b.islands.map(function(t){return t.id;}).filter(function(id){return VIPI.indexOf(id)<0;});
+  emp.filter(function(p){return !isUsed(p);}).forEach(function(p){add(least(others),p);useE(p);});
   persist();renderBanquetSeating();
   showToast('✓ 懇親会を自動配置しました（'+ppl.length+'人）');
-}
-// 本編の席（前方テーブル用。通常の席と同じ見た目・同じドロップ処理）
+}// 本編の席（前方テーブル用。通常の席と同じ見た目・同じドロップ処理）
 function makeSeatCell27(seatId,label,saved){
   var cell=document.createElement('div');
   cell.id='seat-'+seatId;
