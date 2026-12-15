@@ -6221,7 +6221,7 @@ function partyVisible27(key){
 // ・社員は業者の最後の列より後ろ。社長は社員の先頭の列の真ん中、発表者・司会は右寄り（壇上に上がりやすいように）
 // ・委員会メンバーと森美香さんは最後尾（発表者を兼ねる人は最後尾の右端）
 function autoArrange27(){
-  if(!confirm('本編の座席を自動で並べ直します（今の配置はリセットされます）。\n・業者さん（社長来賓・管理本部が前の真ん中）→ 社員の順\n・社長は社員の真ん中、発表者は右寄り\n・委員会メンバーと森美香さんは最後尾\n欠席の人は入れません。よいですか？'))return;
+  if(!confirm('本編の座席を自動で並べ直します（今の配置はリセットされます）。\n・業者さん（はましんはC列の真ん中、社長来賓・管理本部は前の真ん中に会社ごと）→ 社員の順\n・社長は社員の真ん中、発表者は右寄り\n・委員会メンバーと森美香さんは最後尾\n欠席の人は入れません。よいですか？'))return;
   var nm=function(s){return String(s||'').replace(/[\s　]/g,'');};
   var people=getMainSeatablePeople();
   seatRowsNow();var seats=[];for(var r=0;r<SEAT_ROWS;r++)for(var c=0;c<SEAT_COLS;c++){if(!SKIP27['r'+r+'c'+c])seats.push({r:r,c:c,id:'r'+r+'c'+c});}
@@ -6230,13 +6230,28 @@ function autoArrange27(){
   var take=function(list,p){for(var i=0;i<list.length;i++){if(!used[list[i].id]){used[list[i].id]=1;out[list[i].id]=p.key;return list[i];}}left.push(p);return null;};
   var vend=people.filter(function(p){return p.isVendor;}),emp=people.filter(function(p){return !p.isVendor;});
   var vno=function(p){var v=keyVendor27(p.key),m=String(v&&v.no||'').match(/\d+/);return m?+m[0]:9999;};
-  var vRank=function(p){var d=String(p.dept||'');return d.indexOf('社長')===0?0:d.indexOf('管理本部')===0?1:2;};
+  // はましん（浜松磐田信用金庫）は部署にかかわらず来賓（12/15 森下さん）
+  var isHama=function(p){return /浜松磐田信用金庫/.test(String(p.sub||''));};
+  var vRank=function(p){var d=String(p.dept||'');return d.indexOf('社長')===0?0:(d.indexOf('管理本部')===0||isHama(p))?1:2;};
   vend.sort(function(a,b){return vRank(a)-vRank(b)||vno(a)-vno(b);});
   // 業者：前の列から、真ん中に近い席から
   var vOrder=seats.slice().sort(function(a,b){return a.r-b.r||dist(a)-dist(b)||a.c-b.c;});
-  // 社長来賓・管理本部は5〜16番の席の中に収める（11/28 森下さん）
-  var vipOrder=vOrder.filter(function(s){return s.c>=4&&s.c<=15;});
-  var lastVR=-1;vend.forEach(function(p){var s=take(vRank(p)<2?vipOrder:vOrder,p);if(s&&s.r>lastVR)lastVR=s.r;});
+  var SIDS={};seats.forEach(function(s){SIDS[s.id]=s;});
+  var putS=function(id,p){used[id]=1;out[id]=p.key;return SIDS[id];};
+  var lastVR=-1;var mark=function(s){if(s&&s.r>lastVR)lastVR=s.r;};
+  // ① はましんは C列の真ん中（C-9・10・11）にまとめる（12/15 森下さん）
+  var hama=vend.filter(isHama);
+  ['r2c8','r2c9','r2c10','r2c11'].forEach(function(id,i){if(hama[i]&&SIDS[id])mark(putS(id,hama[i]));});
+  hama.slice(4).forEach(function(p){left.push(p);});
+  // ② ほかの来賓（社長来賓→管理本部）は、5〜16番の真ん中寄りに、同じ会社を隣どうしで（A→B→C列）
+  var run=function(r,cs){return cs.map(function(c){return 'r'+r+'c'+c;}).filter(function(id){return SIDS[id];});};
+  var runs=[run(0,[7,6,5,4]),run(0,[12,13,14,15]),run(1,[7,6,5,4]),run(1,[12,13,14,15]),run(2,[11,12,13,14,15]),run(2,[7,6,5,4])];
+  var free=function(R){return R.filter(function(id){return !used[id];});};
+  var groups={},gOrder=[];vend.filter(function(p){return vRank(p)<2&&!isHama(p);}).forEach(function(p){var g=String(p.sub||p.name);if(!groups[g]){groups[g]=[];gOrder.push(g);}groups[g].push(p);});
+  gOrder.forEach(function(g){var ms=groups[g],R=runs.find(function(x){return free(x).length>=ms.length;});
+    ms.forEach(function(p,i){var f=R?free(R):null;if(f&&f.length){mark(putS(f[0],p));}else{var R2=runs.find(function(x){return free(x).length;});if(R2)mark(putS(free(R2)[0],p));else{var s=take(vOrder,p);mark(s);}}});});
+  // ③ ほかの業者さん
+  vend.filter(function(p){return vRank(p)===2;}).forEach(function(p){mark(take(vOrder,p));});
   // 社員：業者の最後の列より後ろだけ
   var eSeats=seats.filter(function(s){return s.r>lastVR;});
   var roleOf=function(p){return String(p.role||'');};
