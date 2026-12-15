@@ -7055,7 +7055,9 @@ function qrPeople(r){
   if(tk.length>=4)return [tk.slice(0,2).join(' '),tk.slice(2).join(' ')];
   return [raw];
 }
-function qrIsTwo(r){return qrPeople(r).length>=2||/[2２二]\s*名|同行|連れて|名で参加/.test(qrNorm(r.note||''));}
+// 2名参加をOKにして、2人目を名簿に足した会社（備考に「2名参加OK」「3名参加OK」がある行）は、「2名希望（未確定）」に入れない（12/15 森下さん）
+function qrTwoOk27(r){var c=qrNormCo(r&&r.company||'');if(!c)return false;return (D.vendors||[]).some(function(v){if(!/[23２３]名参加OK/.test(v.note||''))return false;var x=qrNormCo(v.company||'');return !!x&&(x.indexOf(c)>-1||c.indexOf(x)>-1);});}
+function qrIsTwo(r){if(curPeriod!=='2026'&&qrTwoOk27(r))return false;return qrPeople(r).length>=2||/[2２二]\s*名|同行|連れて|名で参加/.test(qrNorm(r.note||''));}
 function qrAttOf(r){
   var m=/出席/.test(r.main||'')&&!/欠席/.test(r.main||''), p=/出席/.test(r.party||'')&&!/欠席/.test(r.party||'');
   return m&&p?'本編・懇親会とも出席':m?'本編のみ出席':p?'懇親会のみ出席':'欠席';
