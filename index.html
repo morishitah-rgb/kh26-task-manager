@@ -6245,13 +6245,25 @@ function autoArrange27(){
   hama.slice(4).forEach(function(p){left.push(p);});
   // ② ほかの来賓（社長来賓→管理本部）は、5〜16番の真ん中寄りに、同じ会社を隣どうしで（A→B→C列）
   var run=function(r,cs){return cs.map(function(c){return 'r'+r+'c'+c;}).filter(function(id){return SIDS[id];});};
-  var runs=[run(0,[7,6,5,4]),run(0,[12,13,14,15]),run(1,[7,6,5,4]),run(1,[12,13,14,15]),run(2,[11,12,13,14,15]),run(2,[7,6,5,4])];
+  var runs=[run(0,[7,6,5,4]),run(0,[12,13,14,15]),run(1,[7,6,5,4]),run(1,[12,13,14,15]),run(2,[11]),run(2,[12,13,14,15]),run(2,[7,6,5,4])];  // C-12とC-13の間は通路なので分ける
   var free=function(R){return R.filter(function(id){return !used[id];});};
   var groups={},gOrder=[];vend.filter(function(p){return vRank(p)<2&&!isHama(p);}).forEach(function(p){var g=String(p.sub||p.name);if(!groups[g]){groups[g]=[];gOrder.push(g);}groups[g].push(p);});
   gOrder.forEach(function(g){var ms=groups[g],R=runs.find(function(x){return free(x).length>=ms.length;});
     ms.forEach(function(p,i){var f=R?free(R):null;if(f&&f.length){mark(putS(f[0],p));}else{var R2=runs.find(function(x){return free(x).length;});if(R2)mark(putS(free(R2)[0],p));else{var s=take(vOrder,p);mark(s);}}});});
-  // ③ ほかの業者さん
-  vend.filter(function(p){return vRank(p)===2;}).forEach(function(p){mark(take(vOrder,p));});
+  // ③ ほかの業者さん：2名以上で来る会社は、同じブロック（4席）の中で隣どうしに並べる（12/15 森下さん）
+  var compKey=function(p){return String(p.sub||'').replace(/株式会社|有限会社|（株）|\(株\)|㈱|（有）|[\s　]/g,'');};
+  var cg={},cOrder=[];vend.filter(function(p){return vRank(p)===2;}).forEach(function(p){var k=compKey(p)||p.key;if(!cg[k]){cg[k]=[];cOrder.push(k);}cg[k].push(p);});
+  var blk=function(c){return Math.floor(c/4);};
+  var pickRun=function(n){
+    for(var i=0;i<vOrder.length;i++){var s=vOrder[i];if(used[s.id])continue;
+      // s から右へ、だめなら左へ、同じ列・同じブロックで n 席続けて空いているか
+      for(var dir=1;dir>=-1;dir-=2){var ids=[];for(var j=0;j<n;j++){var c=s.c+dir*j,id='r'+s.r+'c'+c;if(c<0||c>=SEAT_COLS||blk(c)!==blk(s.c)||!SIDS[id]||used[id])break;ids.push(id);}if(ids.length===n)return ids;}
+    }
+    return null;
+  };
+  cOrder.forEach(function(k){var ms=cg[k];
+    if(ms.length>1&&ms.length<=4){var ids=pickRun(ms.length);if(ids){ms.forEach(function(p,i){mark(putS(ids[i],p));});return;}}
+    ms.forEach(function(p){mark(take(vOrder,p));});});
   // 社員：業者の最後の列より後ろだけ
   var eSeats=seats.filter(function(s){return s.r>lastVR;});
   var roleOf=function(p){return String(p.role||'');};
