@@ -6212,7 +6212,7 @@ function partyVisible27(key){
   return list.filter(Boolean);
 };})();
 (function(){var s=document.createElement('style');s.textContent='.noans-badge{display:block;margin-top:1px;font-size:.5rem;font-weight:800;background:#fff3e0;color:#e65100;border-radius:3px;padding:0 3px;line-height:1.35;text-shadow:none}'+
-  '.bq27-tag .noans-badge{display:inline-block;margin-left:4px;vertical-align:middle}'+
+  '.bq27-tag .noans-badge{display:block;margin:1px 0 0;font-size:.58rem;text-align:center}'+
   '.na-pill{display:inline-block;background:#ff9800;color:#fff;border-radius:5px;padding:1px 7px;font-size:.72rem;font-weight:800;margin-left:6px;white-space:nowrap}'+
   '.kd-att.noans{background:#fff3e0;color:#e65100;font-weight:700;border:1px dashed #ff9800}';document.head.appendChild(s);})();
 
@@ -6558,7 +6558,9 @@ function renderBanquet27(){
     b.islands.filter(function(t){return t.zone===z;}).forEach(function(t){
       var n=t.members.filter(function(k){return !!map[k];}).length;
       var el=document.createElement('div');el.className='bq27-isl'+(n>BQ27_MAX?' full':n>BQ27_TARGET?' warn':'');
-      el.innerHTML='<div class="bq27-hd"><span>テーブル '+t.no+'</span><span class="bq27-cnt">'+n+'名</span></div>';
+      // 未回答の人がいる島は、見出しに数を出す（12/15 森下さん「未回答の人を配置したときに分かるように」）
+      var na=t.members.filter(function(k){return map[k]&&map[k].noAns;}).length;
+      el.innerHTML='<div class="bq27-hd"><span>テーブル '+t.no+'</span><span>'+(na?'<span class="bq27-cnt" style="background:#ff9800;color:#fff;margin-right:3px" title="出欠の回答がまだの人">❓未回答'+na+'</span>':'')+'<span class="bq27-cnt">'+n+'名</span></span></div>';
       var bd=document.createElement('div');bd.className='bq27-body';
       t.members.forEach(function(k){var p=map[k];if(p)bd.appendChild(makeBq27Tag(p));});
       if(!n)bd.innerHTML='<span class="bq27-empty">空き</span>';
