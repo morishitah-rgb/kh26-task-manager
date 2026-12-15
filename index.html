@@ -499,6 +499,7 @@ a{color:var(--red)}
 .dr-progress-fill{height:100%;background:linear-gradient(90deg,#ffeb3b,#fff176);border-radius:3px;transition:width .3s}
 .dr-progress-txt{font-size:.72rem;color:rgba(255,255,255,.8);white-space:nowrap;font-weight:700}
 @media print{.role-badge-row{display:none!important}}
+.kd-sbtn{margin-left:6px;padding:7px 14px;border:none;border-radius:6px;background:#1565c0;color:#fff;font-size:.85rem;font-weight:700;cursor:pointer;white-space:nowrap}.kd-sbtn:active{opacity:.8}
 </style>
 </head>
 <body>
@@ -6900,7 +6901,10 @@ function callRoundSw(allRows){
     '<button class="'+(R===2?'on':'')+'" onclick="callSetRound(2)">🔁 2回目：QR未回答の人にかける<small>いまの対象 '+r2n+'人</small></button>'+
     '<button class="ans'+(R===3?' on':'')+'" onclick="callSetRound(3)">✅ 回答があった人を見る<small>いま '+an+'人</small></button></div>';
 }
-// 回答があった人の一覧（12/5 森下さん「返答あった人もリストで確認したい」）：QR・電話で出欠が分かった人を1行ずつ
+// 検索ボタン・Enterで検索する（12/15 森下さん「検索開始のボタンがない」）
+function callSearchGo(id){var el=document.getElementById(id);if(!el)return;window._clComp=false;clearTimeout(window._clq);
+  if(id==='ka-q')ansF.q=el.value;else callF.q=el.value;callRender();
+  var n=document.getElementById(id);if(n){n.blur();}var top=document.querySelector('.kd-ctl');if(top&&top.scrollIntoView)top.scrollIntoView({block:'start'});}// 回答があった人の一覧（12/5 森下さん「返答あった人もリストで確認したい」）：QR・電話で出欠が分かった人を1行ずつ
 var ansF={k:'',q:''};
 function callAnsFinal(s){return s.attChg||s.att||'';}
 function callAnsKind(a){return /欠席/.test(a)&&!/出席/.test(a)?'abs':/とも出席|本編・懇親会/.test(a)?'both':/本編/.test(a)?'main':/懇親会/.test(a)?'party':'other';}
@@ -6937,7 +6941,7 @@ function callAnsRender(root,rows){
     qrHeadHtml()+
     '<a class="kd-manual" style="background:#1b5e20" href="https://docs.google.com/spreadsheets/d/1x47VaWKngYcdpLjlzwBav0Ii7AmI1MVVgp79RAR5MIY/edit?gid=1806225474#gid=1806225474" target="_blank" rel="noopener">📋 業者の出欠回答（QRコードの回答のスプシ）を開く</a>'+
     '<div class="ka-chips">'+chip('','すべて',total)+chip('both','本編・懇親会とも',cnt.both)+chip('main','本編のみ',cnt.main)+chip('party','懇親会のみ',cnt.party)+chip('abs','欠席',cnt.abs)+chip('two','👥 2名希望',cnt.two)+chip('tel','📞 電話・手入力',cnt.tel)+'</div>'+
-    '<div class="kd-ctl"><input id="ka-q" placeholder="🔍 会社名・お名前・担当で探す" value="'+esc(ansF.q)+'" oninput="if(event.isComposing||window._clComp)return;ansF.q=this.value;clearTimeout(window._clq);window._clq=setTimeout(function(){if(window._clComp)return;var p=document.getElementById(\'ka-q\');var pos=p?p.selectionStart:0;callRender();var n=document.getElementById(\'ka-q\');if(n){n.focus();n.setSelectionRange(pos,pos);}},350)"></div>'+
+    '<div class="kd-ctl"><input id="ka-q" placeholder="🔍 会社名・お名前・担当で探す" value="'+esc(ansF.q)+'" onkeydown="if(event.key===\'Enter\'&&!event.isComposing){event.preventDefault();callSearchGo(\'ka-q\');}" oninput="if(event.isComposing||window._clComp)return;ansF.q=this.value;clearTimeout(window._clq);window._clq=setTimeout(function(){if(window._clComp)return;var p=document.getElementById(\'ka-q\');var pos=p?p.selectionStart:0;callRender();var n=document.getElementById(\'ka-q\');if(n){n.focus();n.setSelectionRange(pos,pos);}},350)"><button type="button" class="kd-sbtn" onclick="callSearchGo(\'ka-q\')">🔍 検索</button></div>'+
     '<div class="kd-sub" style="margin-top:6px">表示中 '+(list.length+exList.length)+'人</div></div>';
   var rowsH=list.map(function(r){
     var s=CALL.st[r.id]||{},a=callAnsFinal(s),k=callAnsKind(a),qr=s._qr;
@@ -7067,7 +7071,7 @@ function callRender(opt){
     '<details class="kd-progwrap"'+((callF.progOpen===undefined?innerWidth>700:callF.progOpen)?' open':'')+' ontoggle="callF.progOpen=this.open"><summary>👥 みんなの進み具合（押して開く）</summary><div class="kd-mem">'+chips+'</div></details>'+
     '<div class="kd-ctl"><select onchange="callF.state=this.value;callRender()">'+
       [['','すべての状態'],['notdone','⬜📵 まだ話せていない（まだ＋不在）'],['todo','⬜ まだかけていない'],['absent','📵 不在・かけ直し'],['done','✅ かけた'],['noans','❓ 出欠の回答がまだ（催促する人）']].map(function(o){return '<option value="'+o[0]+'"'+(callF.state===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+
-    '</select><input id="kd-q" placeholder="🔍 会社名・お名前・業種で探す" value="'+esc(callF.q)+'" oninput="if(event.isComposing||window._clComp)return;callF.q=this.value;clearTimeout(window._clq);window._clq=setTimeout(function(){if(window._clComp)return;var p=document.getElementById(\'kd-q\');var pos=p?p.selectionStart:0;document.activeElement&&document.activeElement.blur();callRender();var n=document.getElementById(\'kd-q\');if(n){n.focus();n.setSelectionRange(pos,pos);}},350)"></div>'+
+    '</select><input id="kd-q" placeholder="🔍 会社名・お名前・業種で探す" value="'+esc(callF.q)+'" onkeydown="if(event.key===\'Enter\'&&!event.isComposing){event.preventDefault();callSearchGo(\'kd-q\');}" oninput="if(event.isComposing||window._clComp)return;callF.q=this.value;clearTimeout(window._clq);window._clq=setTimeout(function(){if(window._clComp)return;var p=document.getElementById(\'kd-q\');var pos=p?p.selectionStart:0;document.activeElement&&document.activeElement.blur();callRender();var n=document.getElementById(\'kd-q\');if(n){n.focus();n.setSelectionRange(pos,pos);}},350)"><button type="button" class="kd-sbtn" onclick="callSearchGo(\'kd-q\')">🔍 検索</button></div>'+
     '<div class="kd-sub" style="margin-top:6px">'+(me?'あなた（'+esc(me)+'）の担当は⭐。':'ログインの名前（'+esc(callMyName()||'不明')+'）が委員会メンバーと一致しないため、全員を表示しています。')+' 表示中 '+list.length+'人</div></div>';
   // 架電する人ごとにまとめて並べる（自分 → メンバー表の順）。見出しに残りの人数を出す
   var order=function(m){if(m===me)return -1;var i=CALL_MEMBERS.indexOf(m);return i<0?999:i;};
