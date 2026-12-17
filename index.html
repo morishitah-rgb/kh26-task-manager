@@ -6764,6 +6764,8 @@ function saveLinkData(){
 
 // ===== 卓上名札（A4の厚紙に6枚。切って山折り。前からも後ろからも読める）12/17 森下さん =====
 function printTentCards27(){
+  // 名簿に後から足した人（求職者・入社予定など）も入れる
+  var cu=(D.seating&&D.seating.custom)||[];(Array.isArray(cu)?cu:Object.values(cu)).forEach(function(c){if(c&&!EMPLOYEES.find(function(e){return e.no===c.no;}))EMPLOYEES.push(c);});
   getEmployeeData();
   var seats=(D.seating&&D.seating.seats)||{};
   var ids=Object.keys(seats).filter(function(k){return seats[k]&&/^r\d+c\d+$/.test(k);});
