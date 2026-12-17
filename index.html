@@ -3928,7 +3928,8 @@ function saveRoster(){
 // ===== 座席表 =====
 var SEAT_ROWS=12,SEAT_COLS=20;
 // 2027期は後ろにM・N列を足して14列（11/28 森下さん「席増やして」。228席→268席）
-var SEAT_ROWS27=14;
+// 12/17 森下さん「座席最後の列いらない」：N列を外して13列（A〜M）
+var SEAT_ROWS27=13;
 function seatRowsNow(){SEAT_ROWS=(curPeriod==='2026'||SEAT_LAYOUT27_ON)?12:SEAT_ROWS27;return SEAT_ROWS;}
 // 座席表レイアウト切替：false＝標準グリッド（A〜L×1〜20）／true＝雲海図面ベース（SEAT_LAYOUT27）
 var SEAT_LAYOUT27_ON=false;
@@ -4157,10 +4158,27 @@ function renderSeating(){
     document.getElementById('seating-grid-wrap').insertAdjacentElement('afterend',vl);
   }
   // 未配置エリア（2027期＝社員名簿「出席」＋業者名簿「本編出席」／2026期＝懇親会出席チェック済み）
-  (!is26?getMainSeatablePeople():getSeatablePeople()).forEach(function(p){
+  var _people=(!is26?getMainSeatablePeople():getSeatablePeople());
+  _people.forEach(function(p){
     if(!placedKeys.has(p.key)) unplaced.appendChild(makeNameTag(p,null));
   });
   document.getElementById('unplaced-count').textContent=unplaced.children.length;
+  // 合計人数をひと目で（12/17 森下さん「座席表も合計人数パっと見わかるように」）。欠席の人は数えない（出欠と連動）
+  var oldTot=document.getElementById('seating-total-27');if(oldTot)oldTot.remove();
+  if(!is26){
+    var nV=_people.filter(function(p){return p.isVendor;}).length,nE=_people.length-nV;
+    var nNa=_people.filter(function(p){return p.noAns;}).length,nUnp=unplaced.children.length;
+    var nSeat=0;for(var _r=0;_r<SEAT_ROWS;_r++)for(var _c=0;_c<SEAT_COLS;_c++){if(!SKIP27['r'+_r+'c'+_c])nSeat++;}
+    var tot=document.createElement('div');tot.id='seating-total-27';
+    var pill=function(lb,n,bg,fg){return '<span style="display:inline-flex;align-items:baseline;gap:4px;padding:4px 12px;border-radius:999px;background:'+bg+';color:'+fg+';font-weight:700">'+lb+'<b style="font-size:1.25rem">'+n+'</b>人</span>';};
+    tot.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;padding:10px 14px;border:2px solid #1F3A5F;border-radius:10px;background:#f4f7fb;font-size:.86rem';
+    tot.innerHTML='<span style="font-weight:800;color:#1F3A5F;font-size:1rem">🎤 本編の出席 <b style="font-size:1.6rem">'+_people.length+'</b> 人</span>'+
+      pill('社外の方',nV,'#fdecea','#8e2c1f')+pill('社員',nE,'#e8f5e9','#1b5e20')+
+      (nNa?pill('❓ 未回答（出席の扱い）',nNa,'#fff3e0','#e65100'):'')+
+      pill('未配置',nUnp,nUnp?'#fdecea':'#eef1f5',nUnp?'#c0392b':'#5a6472')+
+      '<span style="margin-left:auto;color:#5a6472">席の数 '+nSeat+'・空き '+Math.max(0,nSeat-(_people.length-nUnp))+'</span>';
+    var gw=document.getElementById('seating-grid-wrap');if(gw)gw.insertAdjacentElement('beforebegin',tot);
+  }
 }
 
 // 社外の方（招待者リストの取り込み分）は、当社の担当部署（区分）ごとに色を分ける（2027期。11/1 森下さん）
@@ -6308,6 +6326,14 @@ function autoArrange27(){
   if(lastRow.length){left=left.filter(function(p){return p.isVendor;});
     var spare=seats.slice().sort(function(a,b){return b.r-a.r||dist(b)-dist(a);});
     lastRow.forEach(function(p){take(spare,p);});}
+  // 決まった席に動かす（今いる人と入れ替える）（12/17 委員会チャット 君塚さん・松下さん）
+  var swapTo=function(key,sid){if(!SIDS[sid])return;var cur=Object.keys(out).find(function(k){return out[k]===key;});if(!cur||cur===sid)return;var other=out[sid];out[sid]=key;if(other)out[cur]=other;else delete out[cur];};
+  // ・とびすけさん：業者さんの最後の列で、出入口（左）にいちばん近い席
+  vend.filter(function(p){return /とびすけ/.test(String(p.sub||''));}).forEach(function(p,i){swapTo(p.key,'r'+lastVR+'c'+i);});
+  // ・派遣の石川さん（本編のみ・保育園のお迎えで途中退席あり）：いちばん後ろの列の、出入口（左）側
+  var lastR=-1;Object.keys(out).forEach(function(k){var m=k.match(/^r(\d+)c/);if(m&&+m[1]>lastR)lastR=+m[1];});
+  var ishi=emp.find(function(p){return nm(p.name)==='石川紗規子';});
+  if(ishi&&lastR>=0)swapTo(ishi.key,'r'+lastR+'c0');
   if(!D.seating)D.seating={};
   D.seating.seats=out;
   persist();renderSeating();
@@ -6552,9 +6578,14 @@ function renderBanquet27(){
     var cntEl=document.getElementById('banquet-unplaced-count');
     if(cntEl)cntEl.textContent=nUn;
   }
-  var total=b.main.members.length;b.islands.forEach(function(t){total+=t.members.length;});
+  // 欠席になった人は数えない（出欠と連動。12/17 森下さん「懇親会の出席149人もあってる？ちゃんと連動するように」）
+  var vis=function(k){return !!map[k];};
+  var total=b.main.members.filter(vis).length;b.islands.forEach(function(t){total+=t.members.filter(vis).length;});
+  var nNaB=people.filter(function(p){return p.noAns;}).length,nVB=people.filter(function(p){return p.isVendor;}).length;
   var stats=document.getElementById('banquet-stats');
-  if(stats)stats.textContent='島27・配置 '+total+'人／未配置 '+nUn+'人';
+  if(stats){stats.innerHTML='<span style="font-weight:800;color:#1F3A5F;font-size:1rem">🍻 懇親会の出席 <b style="font-size:1.5rem">'+people.length+'</b> 人</span>'+
+    '<span style="margin-left:10px">（社外 '+nVB+'・社員 '+(people.length-nVB)+(nNaB?'・❓未回答 '+nNaB:'')+'）</span>'+
+    '<span style="margin-left:10px">配置 <b>'+total+'</b>人／<span style="'+(nUn?'color:#c0392b;font-weight:800':'')+'">未配置 <b>'+nUn+'</b>人</span></span>';}
 
   var wrap=document.getElementById('banquet-tables');
   wrap.innerHTML='';
@@ -6579,7 +6610,7 @@ function renderBanquet27(){
   var top=document.createElement('div');top.style.cssText='display:flex;align-items:flex-start;justify-content:center;gap:12px';
   var podium=document.createElement('div');podium.className='bq27-mark';podium.style.cssText+='border:2px solid #3498db;color:#3498db;margin-top:18px';podium.textContent='🎤 演台';
   var mainEl=document.createElement('div');mainEl.className='bq27-main';
-  mainEl.innerHTML='<div class="bq27-hd" style="border-bottom-color:#ecd9a3"><span>⭐ メインテーブル（前方）</span><span class="bq27-cnt">'+b.main.members.length+'名</span></div>';
+  mainEl.innerHTML='<div class="bq27-hd" style="border-bottom-color:#ecd9a3"><span>⭐ メインテーブル（前方）</span><span class="bq27-cnt">'+b.main.members.filter(function(k){return !!map[k];}).length+'名</span></div>';
   var mb=document.createElement('div');mb.className='bq27-body';
   b.main.members.forEach(function(k){var p=map[k];if(p)mb.appendChild(makeBq27Tag(p));});  // 欠席の人は出さない（11/28）
   if(!mb.children.length)mb.innerHTML='<span class="bq27-empty">ここへドラッグ（座る人は後で決めます）</span>';
