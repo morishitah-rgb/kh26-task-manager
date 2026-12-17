@@ -6284,7 +6284,9 @@ function autoArrange27(){
     if(!id){var base=(D.vendors||[]).find(function(x){return x!==v&&compKey({sub:x.company})===compKey({sub:v.company})&&vendorCallId27(x);});if(base)id=vendorCallId27(base);}
     return String((id&&CALL.rows[id].gyoshu)||v.dept||'');};
   var TRADE27=[/不動産/,/大工|材木|木材|プレカット/,/基礎|足場|仮設|解体|産廃|セニベトン|地盤|敷地/,/外構|左官|タイル|造成|エクステリア/,/給排水|電気|ガス|空調|太陽光|設備/,/屋根|外壁|塗装|板金|サッシ|防蟻|防水/,/内装|建材|家具|リフォーム|クリーニング|リペア|雑貨|製作/,/設計/];
-  var tradeNo=function(p){var g=gyoOf(p)+' '+String(p.dept||'');for(var i=0;i<TRADE27.length;i++)if(TRADE27[i].test(g))return i;return TRADE27.length;};
+  // 不動産で呼んでいる方とアスティアは、業者さんより後ろにまとめる（12/17 森下さん）
+  var isREBack=function(p){return String(p.dept||'').indexOf('不動産')>=0||/アスティア/.test(String(p.sub||''));};
+  var tradeNo=function(p){if(isREBack(p))return 100+(/アスティア/.test(String(p.sub||''))?1:0);var g=gyoOf(p)+' '+String(p.dept||'');for(var i=1;i<TRADE27.length;i++)if(TRADE27[i].test(g))return i;return TRADE27.length;};
   var cg={},cOrder=[];vend.filter(function(p){return vRank(p)===2;}).forEach(function(p){var k=compKey(p)||p.key;if(!cg[k]){cg[k]=[];cOrder.push(k);}cg[k].push(p);});
   cOrder.sort(function(a,b){return tradeNo(cg[a][0])-tradeNo(cg[b][0])||vno(cg[a][0])-vno(cg[b][0]);});
   vOrder=seats.slice().sort(function(a,b){return a.r-b.r||a.c-b.c;});
@@ -6296,7 +6298,9 @@ function autoArrange27(){
     }
     return null;
   };
+  var lastTR=-1;  // 業者さん（不動産・アスティアの前）の最後の列
   cOrder.forEach(function(k){var ms=cg[k];
+    if(lastTR<0&&isREBack(ms[0]))lastTR=lastVR;
     if(ms.length>1&&ms.length<=4){var ids=pickRun(ms.length);if(ids){ms.forEach(function(p,i){mark(putS(ids[i],p));});return;}}
     ms.forEach(function(p){mark(take(vOrder,p));});});
   // 社員：業者の最後の列より後ろだけ
@@ -6329,7 +6333,8 @@ function autoArrange27(){
   // 決まった席に動かす（今いる人と入れ替える）（12/17 委員会チャット 君塚さん・松下さん）
   var swapTo=function(key,sid){if(!SIDS[sid])return;var cur=Object.keys(out).find(function(k){return out[k]===key;});if(!cur||cur===sid)return;var other=out[sid];out[sid]=key;if(other)out[cur]=other;else delete out[cur];};
   // ・とびすけさん：業者さんの最後の列で、出入口（左）にいちばん近い席
-  vend.filter(function(p){return /とびすけ/.test(String(p.sub||''));}).forEach(function(p,i){swapTo(p.key,'r'+lastVR+'c'+i);});
+  //   （不動産・アスティアを後ろにまとめたので、その前の業者さんの最後の列）
+  vend.filter(function(p){return /とびすけ/.test(String(p.sub||''));}).forEach(function(p,i){swapTo(p.key,'r'+(lastTR>=0?lastTR:lastVR)+'c'+i);});
   // ・派遣の石川さん（本編のみ・保育園のお迎えで途中退席あり）：いちばん後ろの列の、出入口（左）側
   var lastR=-1;Object.keys(out).forEach(function(k){var m=k.match(/^r(\d+)c/);if(m&&+m[1]>lastR)lastR=+m[1];});
   var ishi=emp.find(function(p){return nm(p.name)==='石川紗規子';});
