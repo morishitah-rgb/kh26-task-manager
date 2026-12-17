@@ -7429,7 +7429,8 @@ function qrAutoPlan27(){
       base=vs.find(function(v){return v&&vendorCallId27(v)===x.row.id;});if(!base)return;
       var co=qrNormCo(base.company||''),have=vs.filter(function(v){return v&&qrNormCo(v.company||'')===co;}).map(function(v){return nP(v.person);});
       names=names.filter(function(n){var q=nP(n);return q&&!have.some(function(h){return h&&(h===q||h.indexOf(q)>=0||q.indexOf(h)>=0);});});
-      if(!names.length)names=['（お名前未確認）'];
+      // 名前が足せる人に無く、名簿にもう2人以上いる会社は足さない（もう2名で入っている）
+      if(!names.length){if(have.filter(Boolean).length>=2){dec.push(key);return;}names=['（お名前未確認）'];}
     }else if(x.kind==='new'&&!x.row){
       if(!names.length)names=['（お名前未確認）'];
     }else return; // 名簿の人と別の人が答えたもの（入れ替えか追加か分からない）は、要検討で人が決める
