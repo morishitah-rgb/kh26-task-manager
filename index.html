@@ -831,6 +831,7 @@ a{color:var(--red)}
       <button class="btn btn-r" onclick="saveSeating()">💾 保存</button>
       <button class="btn btn-gray" onclick="resetSeating()">🔄 リセット</button>
       <button class="btn btn-gray" onclick="printSeating()">🖨 印刷用PDF</button>
+      <button class="btn btn-gray" onclick="printTentCards27()">🏷 卓上名札を印刷</button>
       <button class="btn btn-gray" onclick="autoArrangeSeating()">✨ 自動配置</button>
       <button class="btn btn-gray" onclick="openAddPersonModal()">＋ 人を追加</button>
     </div>
@@ -6759,6 +6760,42 @@ function saveLinkData(){
   if(id){var i=D.links.findIndex(function(x){return x.id===id;});if(i>=0)D.links[i]=Object.assign({},D.links[i],data);}
   else{data.id=uid();D.links.push(data);}
   persist();renderLinks();cm();
+}
+
+// ===== 卓上名札（A4の厚紙に6枚。切って山折り。前からも後ろからも読める）12/17 森下さん =====
+function printTentCards27(){
+  getEmployeeData();
+  var seats=(D.seating&&D.seating.seats)||{};
+  var ids=Object.keys(seats).filter(function(k){return seats[k]&&/^r\d+c\d+$/.test(k);});
+  ids.sort(function(a,b){var x=a.match(/\d+/g),y=b.match(/\d+/g);return (+x[0])-(+y[0])||(+x[1])-(+y[1]);});
+  var cards=[];
+  ids.forEach(function(id){
+    var key=seats[id];if(typeof mainVisible27==='function'&&!mainVisible27(key))return;
+    var p=resolvePerson(key);if(!p)return;
+    var m=id.match(/\d+/g),seat=String.fromCharCode(65+(+m[0]))+'-'+((+m[1])+1);
+    var name=String(p.name||'').replace(/（下の名前は確認中）/,'');
+    var sub=p.isVendor?String(p.sub||''):'株式会社LIFEFUND';
+    cards.push({name:name+(p.isVendor?' 様':''),sub:sub,seat:seat});
+  });
+  if(!cards.length){alert('席に入っている人がいません');return;}
+  var fs=function(s){var n=String(s).replace(/\s/g,'').length;return n<=5?15:n<=7?12.5:n<=9?10:8;};
+  var face=function(c,rot){return '<div class="face'+(rot?' rot':'')+'"><div class="sub">'+esc(c.sub)+'</div><div class="nm" style="font-size:'+fs(c.name)+'mm">'+esc(c.name)+'</div><div class="seat">'+esc(c.seat)+'</div></div>';};
+  var pages=[];for(var i=0;i<cards.length;i+=6){
+    var cs=cards.slice(i,i+6).map(function(c){return '<div class="card">'+face(c,true)+'<div class="fold"></div>'+face(c,false)+'</div>';}).join('');
+    pages.push('<div class="sheet">'+cs+'</div>');}
+  var css='@page{size:A4 portrait;margin:0}*{box-sizing:border-box;margin:0;padding:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+    '.help{padding:12px 16px;background:#fff8e1;border-bottom:1px solid #e0c060;font-size:14px;line-height:1.7}.help button{font-size:15px;padding:6px 16px;margin-left:8px;cursor:pointer}@media print{.help{display:none}}'+
+    '.sheet{width:210mm;height:297mm;padding:13.5mm 6mm;display:grid;grid-template-columns:99mm 99mm;grid-template-rows:90mm 90mm 90mm;page-break-after:always;break-after:page}'+
+    '.card{position:relative;border:0.3mm dashed #888;display:flex;flex-direction:column}'+
+    '.face{height:45mm;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2mm 4mm;position:relative}.face.rot{transform:rotate(180deg)}'+
+    '.sub{font-size:3.6mm;color:#444;margin-bottom:1.5mm;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90mm}'+
+    '.nm{font-weight:700;letter-spacing:.05em;white-space:nowrap;text-align:center}'+
+    '.seat{position:absolute;right:3mm;bottom:1.5mm;font-size:2.6mm;color:#999}'+
+    '.fold{border-top:0.3mm dotted #bbb;height:0}';
+  var help='<div class="help">🏷 卓上名札（本編の座席の順・'+cards.length+'枚・A4 '+pages.length+'枚）<br>①A4の厚紙（はがきくらいの厚さ）を入れて、<b>倍率100%・余白なし</b>で印刷　②点線（外側）で切る　③真ん中の細い線で<b>山折り</b>にして立てる<br>右下の小さな記号（例 A-13）は席の番号です（並べるときの目印）。<button onclick="window.print()">印刷する</button></div>';
+  var w=window.open('','_blank');if(!w){alert('ポップアップがブロックされました。許可してからもう一度押してください');return;}
+  w.document.write('<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>卓上名札（本編）</title><style>'+css+'</style></head><body>'+help+pages.join('')+'</body></html>');
+  w.document.close();
 }
 
 // ===== 印刷用PDF =====
