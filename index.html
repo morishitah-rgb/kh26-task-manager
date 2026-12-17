@@ -6345,7 +6345,12 @@ function autoArrange27(){
   // ・派遣の石川さん（本編のみ・保育園のお迎えで途中退席あり）：いちばん後ろの列の、出入口（左）側
   var lastR=-1;Object.keys(out).forEach(function(k){var m=k.match(/^r(\d+)c/);if(m&&+m[1]>lastR)lastR=+m[1];});
   var ishi=emp.find(function(p){return nm(p.name)==='石川紗規子';});
-  if(ishi&&lastR>=0)swapTo(ishi.key,'r'+lastR+'c0');
+  // 石川さんを移したあとに空いた席は、後ろの社員を1席ずつ前へ詰める（12/17 森下さん「J12にあきがあるのはなぜ」→直して）
+  var holeFill=function(hole){var order=rowMaj.map(function(s){return s.id;}),i=order.indexOf(hole);if(i<0)return;
+    var rk={};rest.forEach(function(p){if(!ishi||p.key!==ishi.key)rk[p.key]=1;});
+    for(var j=i+1;j<order.length;j++){var id=order[j],k=out[id];if(k&&rk[k]){out[hole]=k;delete out[id];hole=id;}}};
+  if(ishi&&lastR>=0){var tgt='r'+lastR+'c0',cur0=Object.keys(out).find(function(k){return out[k]===ishi.key;}),wasEmpty=!out[tgt];
+    swapTo(ishi.key,tgt);if(wasEmpty&&cur0&&cur0!==tgt)holeFill(cur0);}
   if(!D.seating)D.seating={};
   D.seating.seats=out;
   persist();renderSeating();
