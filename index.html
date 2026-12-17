@@ -4199,6 +4199,9 @@ function vendorDeptColor27(dept){
 function shortCompany27(s){
   return String(s||'').replace(/株式会社|有限会社|合同会社|一般社団法人|社会保険労務士法人|監査法人|[（(]株[)）]|[（(]有[)）]|㈱|㈲/g,'').replace(/[\s　]+/g,' ').trim();
 }
+// お名前の「（下の名前は確認中）」などを見分ける（12/17 森下さん「名簿と座席表に分かるように」）
+function nameTbc27(s){return /確認中/.test(String(s||''));}
+function nameShort27(s){return String(s||'').replace(/[（(][^）)]*確認中[^）)]*[）)]/g,'').trim()||String(s||'');}
 // 社員の名札の色（本編の座席表と同じ。AI業務委託＝オレンジ、入社予定＝紫、社員＝緑）（11/28 森下さん）
 function empColor27(p){return p&&p.cat==='AI業務委託'?'#f39c12':p&&p.cat==='入社予定'?'#8e44ad':'#27ae60';}
 function vendorLegendHtml27(){
@@ -4277,6 +4280,8 @@ function makeNameTag(person,seatId){
     tag.style.outline='2px dashed #ff9800';tag.style.outlineOffset='-1px';
     tag.title+=(tag.title?'　':'')+'出欠の回答がまだです（催促してください）';
   }
+  // お名前がまだ分からない人（名簿のお名前に「確認中」）は印を付ける（12/17 森下さん）
+  if(curPeriod!=='2026'&&nameTbc27(person.name)){nameEl.textContent=nameShort27(person.name);var tbEl=document.createElement('div');tbEl.className='noans-badge';tbEl.style.cssText='background:#1565c0;color:#fff';tbEl.textContent='✏️名前確認中';tag.appendChild(tbEl);tag.title+='　お名前を確認中です';}
   if(curPeriod!=='2026'&&person.two){var twEl=document.createElement('div');twEl.className='noans-badge';twEl.style.cssText='background:#6a1b9a;color:#fff';twEl.textContent='👥2名希望';tag.appendChild(twEl);tag.title+='　2名で参加したい（希望・未確定）';}
   if(curPeriod!=='2026'&&window.__seatF&&Math.abs(window.__seatF-1)>0.02&&seatId)tag.style.zoom=window.__seatF;  // 席の大きさに合わせて名札も大きく（スマホは小さく）
   tag.addEventListener('dragstart',function(e){seatingDragSrc=this;e.dataTransfer.effectAllowed='move';});
@@ -5891,7 +5896,7 @@ function renderVendors(){
       '<td class="vr-no">'+(v.no?esc(v.no):'')+'</td>'+
       '<td class="vr-rk">'+(v.rank?'<span class="vr-rank '+esc(v.rank)+'">'+esc(v.rank)+'</span>':'')+'</td>'+
       '<td><div class="vr-co">'+esc(v.company||'')+'</div>'+(gy?'<span class="vr-gyo">'+esc(gy)+'</span>':'')+'</td>'+
-      '<td>'+(v.kana?'<div class="vr-kana">'+esc(v.kana)+'</div>':'')+'<div class="vr-per">'+esc(v.person||'')+(v.person&&!/様$/.test(v.person)?' 様':'')+(vendorNoAns27(v)?'<span class="na-pill">❓未回答</span>':'')+'</div>'+(v.role&&v.role!=='ー'?'<div class="vr-sub">'+esc(v.role)+'</div>':'')+'</td>'+
+      '<td>'+(v.kana?'<div class="vr-kana">'+esc(v.kana)+'</div>':'')+'<div class="vr-per">'+esc(nameShort27(v.person))+(v.person&&!/様$/.test(v.person)?' 様':'')+(vendorNoAns27(v)?'<span class="na-pill">❓未回答</span>':'')+(nameTbc27(v.person)?'<span class="na-pill" style="background:#1565c0" title="お名前を確認中です">✏️名前確認中</span>':'')+'</div>'+(v.role&&v.role!=='ー'?'<div class="vr-sub">'+esc(v.role)+'</div>':'')+'</td>'+
       '<td class="vr-stf">'+esc(v.staff||'―')+'</td>'+
       '<td>'+(v.tel?'<a class="vr-tel" href="'+vrTel(v.tel)+'">📞 '+esc(v.tel)+'</a>':'<span class="vr-sub">電話なし</span>')+(v.email?'<div class="vr-mail">✉️ '+esc(v.email)+'</div>':'')+'</td>'+
       '<td><div class="vr-adr">'+esc(v.address||'')+'</div></td>'+
@@ -6536,7 +6541,7 @@ function makeBq27Tag(p){
   tag.title=(p.sub||'')+(p.isVendor?'（社外）':'')+'｜ダブルクリックで未配置に戻す';
   // 社外の方は、会社名を名前の上に小さく（本編と同じ）
   tag.innerHTML=(p.isVendor&&p.sub&&p.sub!==p.name?'<small>'+esc(shortCompany27(p.sub))+'</small>'+esc(p.name):esc(p.name)+(p.sub&&p.sub!==p.name?'<small>'+esc(p.sub)+'</small>':''))+
-    (p.noAns?'<span class="noans-badge">❓未回答</span>':'')+(p.two?'<span class="noans-badge" style="background:#6a1b9a;color:#fff">👥2名希望</span>':'');
+    (p.noAns?'<span class="noans-badge">❓未回答</span>':'')+(nameTbc27(p.name)?'<span class="noans-badge" style="background:#1565c0;color:#fff">✏️名前確認中</span>':'')+(p.two?'<span class="noans-badge" style="background:#6a1b9a;color:#fff">👥2名希望</span>':'');
   if(p.noAns){tag.style.outline='2px dashed #ff9800';tag.style.outlineOffset='-1px';tag.title='出欠の回答がまだです（催促してください）｜'+tag.title;}
   tag.addEventListener('dragstart',function(e){bq27DragKey=this.dataset.personKey;e.dataTransfer.effectAllowed='move';});
   tag.addEventListener('dragend',function(){bq27DragKey=null;});
