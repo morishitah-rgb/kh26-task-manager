@@ -7204,7 +7204,12 @@ function qrPeople(r){
   return [raw];
 }
 // 2名参加をOKにして、2人目を名簿に足した会社（備考に「2名参加OK」「3名参加OK」がある行）は、「2名希望（未確定）」に入れない（12/15 森下さん）
-function qrTwoOk27(r){var c=qrNormCo(r&&r.company||'');if(!c)return false;return (D.vendors||[]).some(function(v){if(!/[23２３]名参加OK/.test(v.note||''))return false;var x=qrNormCo(v.company||'');return !!x&&(x.indexOf(c)>-1||c.indexOf(x)>-1);});}
+function qrTwoOk27(r){var c=qrNormCo(r&&r.company||'');if(!c)return false;
+  // 回答の会社名が名簿と違う書き方でも、結び付けた行の会社に「2名参加OK」があればOK（12/17 長竹道路（マルキ通商））
+  var okCo=function(x){return !!x&&(D.vendors||[]).some(function(v){return /[23２３]名参加OK/.test(v.note||'')&&qrNormCo(v.company||'')===x;});};
+  var cid=Object.keys(CALL.st||{}).find(function(id){return CALL.st[id]&&CALL.st[id]._qr===r;});
+  if(cid){var base=(D.vendors||[]).find(function(v){return vendorCallId27(v)===cid;});if(base&&okCo(qrNormCo(base.company||'')))return true;}
+  return (D.vendors||[]).some(function(v){if(!/[23２３]名参加OK/.test(v.note||''))return false;var x=qrNormCo(v.company||'');return !!x&&(x.indexOf(c)>-1||c.indexOf(x)>-1);});}
 function qrIsTwo(r){if(curPeriod!=='2026'&&qrTwoOk27(r))return false;return qrPeople(r).length>=2||/[2２二]\s*名|同行|連れて|名で参加/.test(qrNorm(r.note||''));}
 function qrAttOf(r){
   var m=/出席/.test(r.main||'')&&!/欠席/.test(r.main||''), p=/出席/.test(r.party||'')&&!/欠席/.test(r.party||'');
