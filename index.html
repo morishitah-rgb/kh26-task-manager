@@ -538,6 +538,7 @@ a{color:var(--red)}
     <button class="btn btn-ol" onclick="doLogout()" style="font-size:.75rem">ログアウト</button>
   </div>
 </header>
+<div id="qr-alert-27"></div>
 
 <nav class="tabnav">
   <div class="tnb active" data-tab="board"    onclick="goTab('board')">   📌 掲示板</div>
@@ -2321,6 +2322,7 @@ function getV(id){var el=document.getElementById(id);return el?el.value.trim():'
 // ===== タブ =====
 let curTab='board';
 function goTab(name){
+  try{if(typeof qrAlertRender27==='function')qrAlertRender27();}catch(e){}
   var pg=document.getElementById('page-'+name);
   document.querySelectorAll('.page').forEach(function(p){if(p!==pg)p.classList.remove('show');});
   document.querySelectorAll('.tnb').forEach(function(t){t.classList.remove('active');});
@@ -7210,7 +7212,9 @@ function qrTwoOk27(r){var c=qrNormCo(r&&r.company||'');if(!c)return false;
   var cid=Object.keys(CALL.st||{}).find(function(id){return CALL.st[id]&&CALL.st[id]._qr===r;});
   if(cid){var base=(D.vendors||[]).find(function(v){return vendorCallId27(v)===cid;});if(base&&okCo(qrNormCo(base.company||'')))return true;}
   return (D.vendors||[]).some(function(v){if(!/[23２３]名参加OK/.test(v.note||''))return false;var x=qrNormCo(v.company||'');return !!x&&(x.indexOf(c)>-1||c.indexOf(x)>-1);});}
-function qrIsTwo(r){if(curPeriod!=='2026'&&qrTwoOk27(r))return false;return qrPeople(r).length>=2||/[2２二]\s*名|同行|連れて|名で参加/.test(qrNorm(r.note||''));}
+function qrIsTwoRaw(r){if(curPeriod!=='2026'&&qrTwoOk27(r))return false;return qrPeople(r).length>=2||/[2２二]\s*名|同行|連れて|名で参加/.test(qrNorm(r.note||''));}
+// 要検討で「入れる／入れない」が決まった2名希望は、「2名希望（未確定）」の表示から外す（12/17 森下さん）
+function qrIsTwo(r){if(!qrIsTwoRaw(r))return false;if(curPeriod!=='2026'&&r&&r._k&&(QR_DEC[r._k+'_two']||{}).d)return false;return true;}
 function qrAttOf(r){
   var m=/出席/.test(r.main||'')&&!/欠席/.test(r.main||''), p=/出席/.test(r.party||'')&&!/欠席/.test(r.party||'');
   return m&&p?'本編・懇親会とも出席':m?'本編のみ出席':p?'懇親会のみ出席':'欠席';
@@ -7294,7 +7298,7 @@ function qrApply(){
     var row=id&&CALL.rows[id];
     if(!row)QR_REVIEW.push({r:r,kind:'new',row:null});
     else if(!qrPersonMatch(r,row))QR_REVIEW.push({r:r,kind:'new',row:row});
-    if(qrIsTwo(r))QR_REVIEW.push({r:r,kind:'two',row:row||null});
+    if(qrIsTwoRaw(r))QR_REVIEW.push({r:r,kind:'two',row:row||null});
     if(!id||!CALL.rows[id]){QR_EXTRA.push(r);if(SHEETLINK[k]!=='_none')QR_UNMATCHED.push(r);return;}
     if(!best[id]||qrTs(r)>=qrTs(best[id]))best[id]=r;
   });
@@ -7308,6 +7312,7 @@ function qrApply(){
     var s=CALL.st[id]||(CALL.st[id]={}),r=best[id];
     s._qr=r;if(!s.att){s.att=qrAttOf(r);s._qrInj=true;}
   });
+  if(typeof qrAfterApply27==='function')qrAfterApply27();
 }
 function qrCardInfo(s){
   var r=s&&s._qr;if(!r)return '';
@@ -7346,8 +7351,112 @@ function qrListen(){
   if(!fbEnabled)return;
   fbDB.ref('kh2027_sheet').on('value',function(snap){var v=snap.val()||{};SHEET={vendor:v.vendor||{},staff:v.staff||{},at:v.at||0,atText:v.atText||''};sheetLoaded=true;qrApply();qrRerender();});
   fbDB.ref('kh2027_sheetlink').on('value',function(snap){SHEETLINK=snap.val()||{};qrApply();qrRerender();});
-  fbDB.ref('kh2027_review').on('value',function(snap){QR_DEC=snap.val()||{};qrRerender();});
+  fbDB.ref('kh2027_review').on('value',function(snap){QR_DEC=snap.val()||{};QR_DEC_LOADED=true;qrRerender();qrAfterApply27();});
   fbDB.ref('kh2027_reviewManual').on('value',function(snap){REVIEW_MANUAL=snap.val()||{};qrApply();qrRerender();});
+}
+
+// ===== 🔔 QRの回答の見張りと、2名希望・新しい人の自動追加（12/17 森下さん） =====
+// ①電話・チャットで入れた出欠とQRの回答が違う ②だれの回答か決められない ③要検討で未定 … を、どの画面でも上のお知らせに出す。
+// ④QRで「2名で参加したい」・名簿にいない人の回答は、名簿に自動で足し（座席表・懇親会は「未配置」に入る）、要検討を「入れる」にする。
+//   要検討で「⛔入れない」を押すと、足した人は本編・懇親会から外れる（行は消さない）。
+var QR_DEC_LOADED=false,_qrAfterT=null,_qrAutoBusy=false;
+function qrAfterApply27(){clearTimeout(_qrAfterT);_qrAfterT=setTimeout(function(){try{qrAlertRender27();}catch(e){console.warn(e);}try{qrAutoAdd27();}catch(e){console.warn(e);}},1200);}
+function qrNowText27(){var n=new Date();return (n.getMonth()+1)+'/'+n.getDate()+' '+n.getHours()+':'+String(n.getMinutes()).padStart(2,'0');}
+function qrShortTs27(r){return String(r&&r.ts||'').replace(/^\d{4}\//,'').replace(/:\d\d$/,'');}
+// 手で入れた出欠（変更出欠、または電話などで入れた確定出欠）。QRから画面の中だけで入れたものは数えない
+function qrManualAns27(s){return s?(s.attChg||(s._qrInj?'':s.att)||''):'';}
+function qrConflicts27(){
+  if(curPeriod==='2026'||!sheetLoaded||!callLoaded)return [];
+  var out=[];
+  Object.keys(CALL.st||{}).forEach(function(id){
+    var s=CALL.st[id];if(!s||!s._qr)return;
+    var man=qrManualAns27(s),q=qrAttOf(s._qr);if(!man||man===q)return;
+    var ok=QR_DEC[s._qr._k+'_conf']||{};if(ok.d==='ok'&&ok.ans===q&&ok.man===man)return;
+    out.push({id:id,row:CALL.rows[id]||{},man:man,q:q,r:s._qr});
+  });
+  return out;
+}
+function qrConfUseQr(id){var s=CALL.st[id];if(!s||!s._qr)return;var q=qrAttOf(s._qr);if(!confirm('出欠を、QRの回答「'+q+'」に変えますか？'))return;callSave(id,{attChg:q});}
+function qrConfKeep(id){
+  var s=CALL.st[id];if(!s||!s._qr||!fbEnabled)return;
+  fbDB.ref('kh2027_review/'+s._qr._k+'_conf').set({d:'ok',ans:qrAttOf(s._qr),man:qrManualAns27(s),by:callMyName()||'（名前不明）',at:qrNowText27()}).then(function(){showToast('✓ 今の出欠のままにしました');});
+}
+function qrGoCall27(){goTab('vendors');setTimeout(function(){if(typeof callShow==='function')callShow('call');scrollTo(0,0);},50);}
+function qrAlertRender27(){
+  var el=document.getElementById('qr-alert-27');if(!el)return;
+  if(curPeriod==='2026'||!sheetLoaded||!callLoaded){el.innerHTML='';return;}
+  var cf=qrConflicts27(),un=QR_UNMATCHED.length,und=QR_REVIEW.filter(function(x){return !(QR_DEC[x.r._k+'_'+x.kind]||{}).d;}).length;
+  if(!cf.length&&!un&&!und){el.innerHTML='';return;}
+  var open=el.querySelector('details')?el.querySelector('details').open:true;
+  var h='<details class="qa27"'+(open?' open':'')+'><summary>🔔 出欠のお知らせ：確かめてほしいことが <b>'+(cf.length+un+und)+'</b> 件あります</summary>';
+  if(cf.length){
+    h+='<div class="qa27-sec"><div class="qa27-h">⚠️ 電話・チャットで入れた出欠と、QRの回答が違う人（'+cf.length+' 件）<span>今は電話・チャットの出欠で数えています</span></div>';
+    cf.forEach(function(c){
+      h+='<div class="qa27-row"><div><b>'+esc(c.row.company||c.r.company||'')+'</b>　'+esc(c.row.person||'')+'<div class="qa27-sub">今の出欠：<b>'+esc(c.man)+'</b>　／　QRの回答（'+esc(qrShortTs27(c.r))+'）：<b>'+esc(c.q)+'</b>'+(c.r.names?'　回答した人：'+esc(c.r.names):'')+'</div></div>'+
+        '<div class="qa27-btn"><button class="pri" onclick="qrConfUseQr(\''+c.id+'\')">QRの回答にする</button><button onclick="qrConfKeep(\''+c.id+'\')">今のままにする</button></div></div>';
+    });
+    h+='</div>';
+  }
+  if(un)h+='<div class="qa27-sec qa27-line"><div class="qa27-h">🔗 名簿のだれの回答か決められないQRの回答（'+un+' 件）<span>相手を選ぶまで、出欠に入りません</span></div><button class="qa27-go" onclick="qrGoCall27()">架電リストで相手を選ぶ</button></div>';
+  if(und)h+='<div class="qa27-sec qa27-line"><div class="qa27-h">🟡 要検討で、まだ決めていないもの（'+und+' 件）</div><button class="qa27-go" onclick="qrGoCall27()">要検討を開く</button></div>';
+  el.innerHTML=h+'</details>';
+}
+(function(){var s=document.createElement('style');s.textContent=
+'#qr-alert-27{padding:0 12px}.qa27{margin:10px auto 0;max-width:1100px;border:2px solid #e65100;border-radius:12px;background:#fff3e0;padding:8px 12px}'+
+'.qa27 summary{cursor:pointer;font-weight:800;color:#bf360c;font-size:.95rem;padding:2px 0}'+
+'.qa27-sec{border-top:1px dashed #ffb74d;margin-top:8px;padding-top:8px}.qa27-h{font-weight:800;color:#4e2600;font-size:.88rem}.qa27-h span{display:block;font-weight:400;font-size:.78rem;color:#6d4c41;margin-top:2px}'+
+'.qa27-line{display:flex;align-items:center;justify-content:space-between;gap:10px}'+
+'.qa27-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:7px 0;border-top:1px solid #ffe0b2}.qa27-sub{font-size:.8rem;color:#5d4037;margin-top:2px}'+
+'.qa27-btn{display:flex;gap:6px;flex-shrink:0}.qa27-btn button,.qa27-go{padding:8px 12px;border:1px solid #bdbdbd;border-radius:8px;background:#fff;font-weight:700;font-size:.82rem;cursor:pointer;white-space:nowrap}'+
+'.qa27-btn .pri,.qa27-go{background:#e65100;border-color:#e65100;color:#fff}'+
+'@media(max-width:600px){.qa27-row,.qa27-line{flex-direction:column;align-items:stretch}.qa27-btn button,.qa27-go{flex:1}}';
+document.head.appendChild(s);})();
+// 自動で足す人を決める（人が「入れる／入れない」を決めたものは、新しく足さない）
+function qrAutoPlan27(){
+  var add=[],upd=[],dec=[],vs=D.vendors||[];
+  var nP=function(s){return qrNormP(String(s||'').replace(/[（(][^）)]*[）)]/g,'')).replace(/栁/g,'柳');};
+  QR_REVIEW.forEach(function(x){
+    if(x.manual)return;
+    var r=x.r,key=r._k+'_'+x.kind,dc=QR_DEC[key]||{};
+    var mine=vs.filter(function(v){return v&&v.autoQr===key;});
+    var att=qrAttOf(r),m=/本編/.test(att),p=/懇親会/.test(att);
+    if(dc.d==='out'){mine.forEach(function(v){if(v.main||v.party)upd.push({id:v.id,main:false,party:false});});return;}
+    if(mine.length){mine.forEach(function(v){if(!!v.main!==m||!!v.party!==p)upd.push({id:v.id,main:m,party:p});});if(!dc.d)dec.push(key);return;}
+    if(dc.d||att==='欠席')return;
+    var base=null,names=qrPeople(r);
+    if(x.kind==='two'){
+      if(!x.row)return;
+      base=vs.find(function(v){return v&&vendorCallId27(v)===x.row.id;});if(!base)return;
+      var co=qrNormCo(base.company||''),have=vs.filter(function(v){return v&&qrNormCo(v.company||'')===co;}).map(function(v){return nP(v.person);});
+      names=names.filter(function(n){var q=nP(n);return q&&!have.some(function(h){return h&&(h===q||h.indexOf(q)>=0||q.indexOf(h)>=0);});});
+      if(!names.length)names=['（お名前未確認）'];
+    }else if(x.kind==='new'&&!x.row){
+      if(!names.length)names=['（お名前未確認）'];
+    }else return; // 名簿の人と別の人が答えたもの（入れ替えか追加か分からない）は、要検討で人が決める
+    names.forEach(function(n,i){
+      add.push({id:'ivQ_'+key+'_'+i,autoQr:key,no:'Q',rank:base&&base.rank||'',company:base?base.company:(r.company||''),dept:base&&base.dept||'',address:base&&base.address||'',email:'',tel:'',kana:'',role:'',staff:base&&base.staff||'',partyPlan:'',
+        person:String(n).replace(/様$/,'').trim(),main:m,party:p,
+        note:'【QRから自動で追加 '+qrShortTs27(r)+'】'+(x.kind==='two'?'同じ会社の2人目として回答（'+(r.names||'')+'）':'名簿にいない人の回答（'+(r.company||'')+'）')+'。要検討で「⛔入れない」にすると外れます'});
+    });
+    dec.push(key);
+  });
+  return {add:add,upd:upd,dec:dec};
+}
+function qrAutoAdd27(){
+  if(curPeriod==='2026'||!fbEnabled||!sheetLoaded||!callLoaded||!QR_DEC_LOADED||_qrAutoBusy||(D.vendors||[]).length<100)return;
+  var pl=qrAutoPlan27();if(!pl.add.length&&!pl.upd.length&&!pl.dec.length)return;
+  _qrAutoBusy=true;var at=qrNowText27(),added=0;
+  var step=(pl.add.length||pl.upd.length)?fbDB.ref('kh2027/vendors').transaction(function(arr){
+    if(!arr||!arr.length||arr.length<100)return; // 読めていないときは何もしない
+    var ch=false;
+    pl.add.forEach(function(row){if(!arr.some(function(v){return v&&v.id===row.id;})){arr.push(row);ch=true;added++;}});
+    pl.upd.forEach(function(u){var v=arr.find(function(v){return v&&v.id===u.id;});if(v&&(!!v.main!==u.main||!!v.party!==u.party)){v.main=u.main;v.party=u.party;ch=true;}});
+    return ch?arr:undefined;
+  }).then(function(res){if(res.committed)return fbDB.ref('kh2027/_t').set(Date.now());}):Promise.resolve();
+  step.then(function(){
+    return Promise.all(pl.dec.map(function(k){return fbDB.ref('kh2027_review/'+k).transaction(function(c){if(c&&c.d)return;return {d:'in',by:'アプリ（QRから自動で追加）',at:at};});}));
+  }).then(function(){_qrAutoBusy=false;if(added)showToast('📮 QRの回答から '+added+' 人を名簿に足しました（座席は「未配置」に入ります）');})
+    .catch(function(e){_qrAutoBusy=false;console.warn('QRの自動追加',e);});
 }
 // ----- 社員：出欠表（〇・×）→ 名簿・座席表 -----
 // 〇＝本編出席。懇親会は、〇で「帰宅時間（早退）」が空なら出席、帰宅時間が書いてあれば欠席（パートさんなど）。×＝どちらも欠席。空＝未回答。
