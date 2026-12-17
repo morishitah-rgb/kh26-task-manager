@@ -6790,7 +6790,10 @@ function printTentCards27(){
   var css='*{box-sizing:border-box;margin:0;padding:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
     '.help{padding:12px 16px;background:#fff8e1;border-bottom:1px solid #e0c060;font-size:14px;line-height:1.7}.help button{font-size:15px;padding:6px 16px;margin-left:8px;cursor:pointer}@media print{.help{display:none}}'+
     '.sheet{display:grid;grid-template-rows:140mm 140mm;page-break-after:always;break-after:page}'+
-    '.A4 .sheet{width:210mm;height:297mm;padding:8.5mm 6mm;grid-template-columns:198mm}'+
+    // 12/17 森下さん「余白の境の点線は消して、カットは真ん中だけ」→ A4を半分に切ればそのまま1枚の名札
+    '.A4 .sheet{width:210mm;height:297mm;padding:0;grid-template-columns:210mm;grid-template-rows:148.5mm 148.5mm}'+
+    '.A4 .card{border:none}.A4 .card+.card{border-top:0.3mm dashed #888}'+
+    '.A4 .face{height:74.25mm}'+
     '.A3 .sheet{width:420mm;height:297mm;padding:8.5mm 12mm;grid-template-columns:198mm 198mm}'+
     '.help select{font-size:15px;padding:4px 8px}'+
     '.card{position:relative;border:0.3mm dashed #888;display:flex;flex-direction:column}'+
@@ -6799,7 +6802,7 @@ function printTentCards27(){
     '.nm{font-weight:700;letter-spacing:.05em;white-space:nowrap;text-align:center}'+
     '.seat{position:absolute;right:3mm;bottom:1.5mm;font-size:2.6mm;color:#999}'+
     '.fold{border-top:0.3mm dotted #bbb;height:0}';
-  var help='<div class="help">🏷 卓上名札（本編の座席の順・'+cards.length+'人・A4 1枚に2人・'+Math.ceil(cards.length/2)+'枚）<button onclick="window.print()">印刷する</button><br>①A4の厚紙（はがきくらいの厚さ）を入れて、<b>倍率100%・余白なし</b>で印刷　②点線（外側）でカッターで切る　③真ん中の細い線で<b>山折り</b>にして立てる<br>右下の小さな記号（例 A-13）は席の番号です（並べるときの目印）。</div><div id="out"></div>';
+  var help='<div class="help">🏷 卓上名札（本編の座席の順・'+cards.length+'人・A4 1枚に2人・'+Math.ceil(cards.length/2)+'枚）<button onclick="window.print()">印刷する</button><br>①A4の厚紙（はがきくらいの厚さ）を入れて、<b>倍率100%・余白なし</b>で印刷　②紙の真ん中の点線で半分に切る（まわりは切らない）　③それぞれの真ん中の細い線で<b>山折り</b>にして立てる<br>右下の小さな記号（例 A-13）は席の番号です（並べるときの目印）。</div><div id="out"></div>';
   var w=window.open('','_blank');if(!w){alert('ポップアップがブロックされました。許可してからもう一度押してください');return;}
   // 名前・会社名が枠からはみ出さないよう、字を少しずつ小さくする
   var fit='<script>var CARDS='+JSON.stringify(cardHtml).replace(/<\//g,'<\\/')+';function render(m){var per=m==="A3"?4:2,h="";for(var i=0;i<CARDS.length;i+=per)h+="<div class=\\"sheet\\">"+CARDS.slice(i,i+per).join("")+"</div>";document.body.className=m;document.getElementById("pg").textContent="@page{size:"+(m==="A3"?"A3 landscape":"A4 portrait")+";margin:0}";document.getElementById("out").innerHTML=h;}render("A4");(function(){function fit(){document.querySelectorAll(".face").forEach(function(f){var max=f.clientWidth*0.94;var nm=f.querySelector(".nm"),sb=f.querySelector(".sub");var s=parseFloat(nm.style.fontSize)||17;while(nm.scrollWidth>max&&s>6){s-=0.5;nm.style.fontSize=s+"mm";}var t=parseFloat(sb.style.fontSize)||4;sb.style.whiteSpace="nowrap";while(sb.scrollWidth>max&&t>3.2){t-=0.2;sb.style.fontSize=t+"mm";}if(sb.scrollWidth>max){sb.style.whiteSpace="normal";}});}if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);else setTimeout(fit,300);fit();})();<\/script>';
