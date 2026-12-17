@@ -6762,7 +6762,7 @@ function saveLinkData(){
   persist();renderLinks();cm();
 }
 
-// ===== 卓上名札（A4の厚紙に6枚。切って山折り。前からも後ろからも読める）12/17 森下さん =====
+// ===== 卓上名札（A4の厚紙に4枚。切って山折り。前からも後ろからも読める）12/17 森下さん =====
 function printTentCards27(){
   // 名簿に後から足した人（求職者・入社予定など）も入れる
   var cu=(D.seating&&D.seating.custom)||[];(Array.isArray(cu)?cu:Object.values(cu)).forEach(function(c){if(c&&!EMPLOYEES.find(function(e){return e.no===c.no;}))EMPLOYEES.push(c);});
@@ -6780,19 +6780,20 @@ function printTentCards27(){
     cards.push({name:name+(p.isVendor?' 様':''),sub:sub,seat:seat});
   });
   if(!cards.length){alert('席に入っている人がいません');return;}
-  var fs=function(s){var n=String(s).replace(/\s/g,'').length;return n<=5?15:n<=7?12.5:n<=9?10:8;};
+  // 12/17 森下さん「ちょっと小さい」→ A4に4枚（1面 99×66mm）に大きくした
+  var fs=function(s){var n=String(s).replace(/\s/g,'').length;return n<=5?18:n<=7?14.5:n<=9?11.5:9.5;};
   // 会社名は長さで字を小さくし、それでも長ければ2行まで（12/17 森下さん「会社名書ききれてない」）
-  var sfs=function(s){var n=String(s).replace(/\s/g,'').length;return n<=18?3.6:n<=22?3.1:n<=26?2.7:n<=34?2.9:2.5;};
+  var sfs=function(s){var n=String(s).replace(/\s/g,'').length;return n<=16?4.6:n<=20?4:n<=24?3.4:n<=34?3.6:3;};
   var face=function(c,rot){return '<div class="face'+(rot?' rot':'')+'"><div class="sub" style="font-size:'+sfs(c.sub)+'mm">'+esc(c.sub)+'</div><div class="nm" style="font-size:'+fs(c.name)+'mm">'+esc(c.name)+'</div><div class="seat">'+esc(c.seat)+'</div></div>';};
-  var pages=[];for(var i=0;i<cards.length;i+=6){
-    var cs=cards.slice(i,i+6).map(function(c){return '<div class="card">'+face(c,true)+'<div class="fold"></div>'+face(c,false)+'</div>';}).join('');
+  var pages=[];for(var i=0;i<cards.length;i+=4){
+    var cs=cards.slice(i,i+4).map(function(c){return '<div class="card">'+face(c,true)+'<div class="fold"></div>'+face(c,false)+'</div>';}).join('');
     pages.push('<div class="sheet">'+cs+'</div>');}
   var css='@page{size:A4 portrait;margin:0}*{box-sizing:border-box;margin:0;padding:0}body{font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
     '.help{padding:12px 16px;background:#fff8e1;border-bottom:1px solid #e0c060;font-size:14px;line-height:1.7}.help button{font-size:15px;padding:6px 16px;margin-left:8px;cursor:pointer}@media print{.help{display:none}}'+
-    '.sheet{width:210mm;height:297mm;padding:13.5mm 6mm;display:grid;grid-template-columns:99mm 99mm;grid-template-rows:90mm 90mm 90mm;page-break-after:always;break-after:page}'+
+    '.sheet{width:210mm;height:297mm;padding:16.5mm 6mm;display:grid;grid-template-columns:99mm 99mm;grid-template-rows:132mm 132mm;page-break-after:always;break-after:page}'+
     '.card{position:relative;border:0.3mm dashed #888;display:flex;flex-direction:column}'+
-    '.face{height:45mm;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2mm 4mm;position:relative}.face.rot{transform:rotate(180deg)}'+
-    '.sub{color:#444;margin-bottom:1.5mm;text-align:center;line-height:1.25;max-width:90mm;word-break:break-all}'+
+    '.face{height:66mm;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3mm 4mm;position:relative}.face.rot{transform:rotate(180deg)}'+
+    '.sub{color:#444;margin-bottom:3mm;text-align:center;line-height:1.25;max-width:91mm;word-break:break-all}'+
     '.nm{font-weight:700;letter-spacing:.05em;white-space:nowrap;text-align:center}'+
     '.seat{position:absolute;right:3mm;bottom:1.5mm;font-size:2.6mm;color:#999}'+
     '.fold{border-top:0.3mm dotted #bbb;height:0}';
