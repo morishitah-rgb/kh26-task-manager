@@ -6903,10 +6903,11 @@ function callListen(){
 function callRound(){if(!callF.round){var v=0;try{v=+localStorage.getItem('kd_round');}catch(e){}callF.round=v===1?1:v===3?3:2;}return callF.round;}
 // 上の切りかえボタン（1回目・2回目・回答があった人）
 function callRoundSw(allRows){
-  var R=callRound(),r2n=allRows.filter(callR2Target).length;
+  // 数字は「まだ回答がない人」だけ（12/17 森下さん）。2回目にかけて回答が入った人は、カードは残るが数えない。回答が入るたびに数え直す
+  var R=callRound(),r2n=allRows.filter(function(r){if(r.noCall)return false;var t=CALL.st[r.id]||{};return !(t.att||t.attChg);}).length;
   var an=allRows.filter(function(r){var t=CALL.st[r.id]||{};return !!(t.att||t.attChg);}).length+qrExtraList().length;
   return '<div class="kd-round"><button class="'+(R===1?'on':'')+'" onclick="callSetRound(1)">📞 1回目の架電リスト<small>全員・11/27まで</small></button>'+
-    '<button class="'+(R===2?'on':'')+'" onclick="callSetRound(2)">🔁 2回目：QR未回答の人にかける<small>いまの対象 '+r2n+'人</small></button>'+
+    '<button class="'+(R===2?'on':'')+'" onclick="callSetRound(2)">🔁 2回目：QR未回答の人にかける<small>まだ回答がない人 '+r2n+'人</small></button>'+
     '<button class="ans'+(R===3?' on':'')+'" onclick="callSetRound(3)">✅ 回答があった人を見る<small>いま '+an+'人</small></button></div>';
 }
 // 検索ボタン・Enterで検索する（12/15 森下さん「検索開始のボタンがない」）
