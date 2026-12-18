@@ -4267,6 +4267,14 @@ function makeNameTag(person,seatId){
     tag.appendChild(compEl);
     tag.title=person.sub+'　'+person.name;
   }
+  // 求職者は、名前の上に入る予定の部署を小さく（波多野さん確認 12/18 森下さん）
+  var _kyu=!person.isVendor&&curPeriod!=='2026'&&/^求職者/.test(String(person.sub||''))?String(person.sub).match(/求職者（(.+?)(予定)?）/):null;
+  if(_kyu){
+    var kyEl=document.createElement('div');
+    kyEl.textContent='求職者・'+_kyu[1];
+    kyEl.style.cssText='white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.46rem;font-weight:600;opacity:.92;line-height:1.15';
+    tag.appendChild(kyEl);
+  }
   tag.appendChild(nameEl);
 
   if(!person.isVendor&&person.attendance==='欠席'){
