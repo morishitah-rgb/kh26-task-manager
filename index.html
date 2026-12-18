@@ -832,6 +832,7 @@ a{color:var(--red)}
       <button class="btn btn-gray" onclick="resetSeating()">🔄 リセット</button>
       <button class="btn btn-gray" onclick="printSeating()">🖨 印刷用PDF</button>
       <button class="btn btn-gray" onclick="printTentCards27()">🏷 卓上名札を印刷</button>
+      <button class="btn btn-gray na-only-btn" onclick="toggleOnlyNoAns27()">❓ 未回答だけ表示</button>
       <button class="btn btn-gray" onclick="autoArrangeSeating()">✨ 自動配置</button>
       <button class="btn btn-gray" onclick="openAddPersonModal()">＋ 人を追加</button>
     </div>
@@ -4287,7 +4288,7 @@ function makeNameTag(person,seatId){
   tag.title=person.isVendor?(person.sub||''):(person.sub||'');
   // 出欠の回答がまだの人は、催促できるように印を付ける（11/28 森下さん）
   if(curPeriod!=='2026'&&person.noAns){
-    var naEl=document.createElement('div');naEl.className='noans-badge';naEl.textContent='❓未回答';tag.appendChild(naEl);
+    var naEl=document.createElement('div');naEl.className='noans-badge';naEl.textContent='❓未回答';tag.appendChild(naEl);tag.classList.add('is-noans');
     tag.style.outline='2px dashed #ff9800';tag.style.outlineOffset='-1px';
     tag.title+=(tag.title?'　':'')+'出欠の回答がまだです（催促してください）';
   }
@@ -6254,7 +6255,17 @@ function partyVisible27(key){
   (D.vendors||[]).forEach(function(v){if(vendorInParty27(v))list.push(resolvePerson('v'+v.id));});
   return list.filter(Boolean);
 };})();
-(function(){var s=document.createElement('style');s.textContent='.noans-badge{display:block;margin-top:1px;font-size:.5rem;font-weight:800;background:#fff3e0;color:#e65100;border-radius:3px;padding:0 3px;line-height:1.35;text-shadow:none}'+
+// 未回答の人だけを目立たせる（ほかの人は薄くする。席の並びはそのまま）（12/18 森下さん）
+function toggleOnlyNoAns27(){
+  var on=!document.body.classList.contains('only-noans');
+  document.body.classList.toggle('only-noans',on);
+  try{localStorage.setItem('kh27_onlyNoAns',on?'1':'');}catch(e){}
+  document.querySelectorAll('.na-only-btn').forEach(function(b){b.textContent=on?'👥 全員を表示':'❓ 未回答だけ表示';b.classList.toggle('btn-r',on);b.classList.toggle('btn-gray',!on);});
+  if(on){var n=document.querySelectorAll('#page-seating .is-noans').length,m=document.querySelectorAll('.bq27-tag.is-noans').length;try{toast('未回答：本編 '+n+'人／懇親会 '+m+'人');}catch(e){}}
+}
+document.addEventListener('DOMContentLoaded',function(){try{if(localStorage.getItem('kh27_onlyNoAns')==='1'){document.body.classList.add('only-noans');document.querySelectorAll('.na-only-btn').forEach(function(b){b.textContent='👥 全員を表示';b.classList.add('btn-r');b.classList.remove('btn-gray');});}}catch(e){}});
+(function(){var s=document.createElement('style');s.textContent='body.only-noans #page-seating [data-person-key]:not(.is-noans),body.only-noans .bq27-tag:not(.is-noans){opacity:.12;filter:grayscale(1)}'+
+  '.noans-badge{display:block;margin-top:1px;font-size:.5rem;font-weight:800;background:#fff3e0;color:#e65100;border-radius:3px;padding:0 3px;line-height:1.35;text-shadow:none}'+
   '.bq27-tag .noans-badge{display:block;margin:1px 0 0;font-size:.58rem;text-align:center}'+
   '.na-pill{display:inline-block;background:#ff9800;color:#fff;border-radius:5px;padding:1px 7px;font-size:.72rem;font-weight:800;margin-left:6px;white-space:nowrap}'+
   '.kd-att.noans{background:#fff3e0;color:#e65100;font-weight:700;border:1px dashed #ff9800}';document.head.appendChild(s);})();
@@ -6558,7 +6569,7 @@ function makeBq27Tag(p){
   // 社外の方は、会社名を名前の上に小さく（本編と同じ）
   tag.innerHTML=(p.isVendor&&p.sub&&p.sub!==p.name?'<small>'+esc(shortCompany27(p.sub))+'</small>'+esc(p.name):esc(p.name)+(p.sub&&p.sub!==p.name?'<small>'+esc(p.sub)+'</small>':''))+
     (p.noAns?'<span class="noans-badge">❓未回答</span>':'')+(nameTbc27(p.name)?'<span class="noans-badge" style="background:#1565c0;color:#fff">✏️名前確認中</span>':'')+(p.two?'<span class="noans-badge" style="background:#6a1b9a;color:#fff">👥2名希望</span>':'');
-  if(p.noAns){tag.style.outline='2px dashed #ff9800';tag.style.outlineOffset='-1px';tag.title='出欠の回答がまだです（催促してください）｜'+tag.title;}
+  if(p.noAns){tag.classList.add('is-noans');tag.style.outline='2px dashed #ff9800';tag.style.outlineOffset='-1px';tag.title='出欠の回答がまだです（催促してください）｜'+tag.title;}
   tag.addEventListener('dragstart',function(e){bq27DragKey=this.dataset.personKey;e.dataTransfer.effectAllowed='move';});
   tag.addEventListener('dragend',function(){bq27DragKey=null;});
   tag.addEventListener('dblclick',function(){bq27Move(this.dataset.personKey,null);});
@@ -6620,7 +6631,8 @@ function renderBanquet27(){
   bar.innerHTML='<input id="bq27-q" placeholder="🔍 未配置から名前・会社で探す" value="'+esc(q)+'" style="padding:6px 10px;border:1px solid var(--line);border-radius:6px;font-size:.82rem;min-width:220px">'+
     '<span style="display:flex;align-items:center;gap:4px"><span style="width:12px;height:12px;border-radius:3px;background:#fff8e6;border:2px solid #f39c12;display:inline-block"></span>'+(BQ27_TARGET+1)+'〜'+BQ27_MAX+'名</span>'+
     '<span style="display:flex;align-items:center;gap:4px"><span style="width:12px;height:12px;border-radius:3px;background:#fdecea;border:2px solid #e74c3c;display:inline-block"></span>'+BQ27_MAX+'名を超えた</span>'+
-    '<button class="btn btn-gray" style="margin-left:auto" onclick="bq27AutoArrange()">✨ 自動配置</button>'+
+    '<button class="btn btn-gray na-only-btn" style="margin-left:auto" onclick="toggleOnlyNoAns27()">'+(document.body.classList.contains('only-noans')?'👥 全員を表示':'❓ 未回答だけ表示')+'</button>'+
+    '<button class="btn btn-gray" onclick="bq27AutoArrange()">✨ 自動配置</button>'+
     '<button class="btn btn-gray" onclick="bq27ResetAll()">🔄 座席を初期化</button>'+
     '<button class="btn btn-r" onclick="printBanquet27()">🖨 印刷（A3横）</button>';
   wrap.appendChild(bar);
@@ -7181,7 +7193,9 @@ function callRender(opt){
     '<a class="kd-manual" style="background:#1b5e20" href="https://docs.google.com/spreadsheets/d/1x47VaWKngYcdpLjlzwBav0Ii7AmI1MVVgp79RAR5MIY/edit?gid=1806225474#gid=1806225474" target="_blank" rel="noopener">📋 業者の出欠回答（QRコードの回答のスプシ）を開く</a>'+
     '<a class="kd-manual" href="261126_招待状の事前連絡_電話対応マニュアル.pdf" target="_blank" rel="noopener" download>📄 電話対応マニュアル（PDF）を開く・ダウンロード</a>'+
     '<div class="kd-view"><button class="'+(callF.who===''?'on':'')+'" onclick="callF.who=\'\';callRender()">👥 全員の担当を見る</button>'+
-      (me?'<button class="'+(callF.who===me?'on':'')+'" onclick="callF.who=\''+me+'\';callRender()">⭐ 自分の担当だけ</button>':'')+'</div>'+
+      (me?'<button class="'+(callF.who===me?'on':'')+'" onclick="callF.who=\''+me+'\';callRender()">⭐ 自分の担当だけ</button>':'')+
+      // 未回答の人だけを1回で出す（もう一度押すと元に戻る。12/18 森下さん）
+      '<button class="'+(callF.state==='noans'?'on':'')+'" style="'+(callF.state==='noans'?'':'border-color:#ff9800;color:#e65100')+'" onclick="callF.state=(callF.state===\'noans\'?\'\':\'noans\');callRender()">'+(callF.state==='noans'?'❓ 未回答だけ表示中（押すと全部に戻る）':'❓ 未回答だけ表示')+'</button></div>'+
     '<details class="kd-progwrap"'+((callF.progOpen===undefined?innerWidth>700:callF.progOpen)?' open':'')+' ontoggle="callF.progOpen=this.open"><summary>👥 みんなの進み具合（押して開く）</summary><div class="kd-mem">'+chips+'</div></details>'+
     '<div class="kd-ctl"><select onchange="callF.state=this.value;callRender()">'+
       [['','すべての状態'],['notdone','⬜📵 まだ話せていない（まだ＋不在）'],['todo','⬜ まだかけていない'],['absent','📵 不在・かけ直し'],['done','✅ かけた'],['noans','❓ 出欠の回答がまだ（催促する人）']].map(function(o){return '<option value="'+o[0]+'"'+(callF.state===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+
