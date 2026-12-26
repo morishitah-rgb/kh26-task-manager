@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>社員専用ページ</title>
+<!-- 261226：このページには、アプリの中身・名前・電話番号を入れない。中身はログインのあとに、鍵のかかった保存先から読む。 -->
+<script src="https://accounts.google.com/gsi/client" onload="if(window.onGsiLoad)onGsiLoad()" async defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;background:#f5f3ef;color:#222;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:20px;line-height:1.7}
+.t{background:#C8232A;color:#fff;padding:16px 32px;border-radius:12px;text-align:center;max-width:360px;width:100%;font-size:1.3rem;font-weight:800}
+.b{background:#fff;padding:28px 24px;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.1);text-align:center;max-width:360px;width:100%;font-size:.95rem;color:#444}
+#btn{display:flex;justify-content:center;margin-top:18px;min-height:44px}
+#err{color:#c62828;font-size:.88rem;margin-top:14px;display:none}
+#again{display:none;margin:16px auto 0;padding:11px 22px;border:0;border-radius:8px;background:#C8232A;color:#fff;font-size:.95rem;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="t">LIFEFUND 社員専用</div>
+<div class="b"><p id="msg">読み込んでいます…</p><div id="btn"></div><p id="err"></p><button id="again" type="button">もう一度読み込む</button></div>
+<script>
+(function(){
+  var CLIENT_ID='507665878396-qrsnv9efa02kaqfpsrbpi9ft8pnj3c96.apps.googleusercontent.com', DOMAIN='hakuto-k.jp', NODE='kh2027_app';
+  var $=function(i){return document.getElementById(i);}, asked=false, booting=false;
+  function say(t){$('msg').textContent=t;}
+  function fail(t){$('err').textContent=t||'';$('err').style.display=t?'block':'none';}
+  function retry(on){$('again').style.display=on?'block':'none';}
+  $('again').onclick=function(){location.reload();};
+  function okUser(u){return !!(u&&u.emailVerified&&/^[^@\s]+@hakuto-k\.jp$/i.test(u.email||''));}
+
+  firebase.initializeApp({apiKey:"AIzaSyBkcb2ohr_EEWx1ly5oHSeDHVowASs5IK0",authDomain:"lifefund-sync.firebaseapp.com",databaseURL:"https://lifefund-sync-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"lifefund-sync"});
+
+  // ---- 端末に残す写し（版が同じなら、2回目からは読み直さない。ログアウトしたら消す）----
+  function store(mode,fn){return new Promise(function(res){try{
+    var q=indexedDB.open('kh_app_copy',1);
+    q.onupgradeneeded=function(){q.result.createObjectStore('a');};
+    q.onerror=function(){res(null);};
+    q.onsuccess=function(){try{var db=q.result,t=db.transaction('a',mode),r=fn(t.objectStore('a'));
+      t.oncomplete=function(){db.close();res(r&&r.result||null);};t.onerror=t.onabort=function(){db.close();res(null);};}catch(e){res(null);}};
+  }catch(e){res(null);}});}
+  var getCopy=function(){return store('readonly',function(s){return s.get('app');});};
+  var putCopy=function(v){return store('readwrite',function(s){return s.put(v,'app');});};
+  var dropCopy=function(){return store('readwrite',function(s){return s.delete('app');});};
+  function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2);}).join('');});}
+
+  // ---- ログイン ----
+  function askLogin(t){
+    booting=false;asked=true;dropCopy();say('会社のGoogleアカウント（@'+DOMAIN+'）でログインしてください。');fail(t);drawButton();
+  }
+  function drawButton(){
+    if(!asked||!(window.google&&google.accounts))return;
+    google.accounts.id.initialize({client_id:CLIENT_ID,callback:onSignIn,auto_select:true,hosted_domain:DOMAIN});
+    google.accounts.id.renderButton($('btn'),{theme:'outline',size:'large',text:'signin_with',locale:'ja',width:280});
+    google.accounts.id.prompt();
+  }
+  window.onGsiLoad=drawButton;
+  function onSignIn(r){
+    fail('');say('ログインを確かめています…');
+    firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(r.credential)).then(function(x){
+      if(okUser(x.user)){boot();return;}
+      var m=(x.user&&x.user.email)||'';google.accounts.id.disableAutoSelect();
+      return firebase.auth().signOut().then(function(){askLogin('会社のアカウントだけが使えます（'+m+'）');});
+    },function(e){askLogin('ログインを確かめられませんでした。もう一度お試しください。（'+((e&&e.code)||'不明')+'）');});
+  }
+
+  // ---- 中身を読んで開く ----
+  function boot(){
+    if(booting)return;booting=true;$('btn').innerHTML='';fail('');retry(false);say('アプリを開いています…');
+    var db=firebase.database(),slow=setTimeout(function(){fail('時間がかかっています。通信を確かめてください。');retry(true);},25000);
+    db.ref(NODE+'/ver').once('value').then(function(s){
+      var ver=s.val();if(!ver)throw{code:'no-app'};
+      return getCopy().then(function(c){
+        if(c&&c.ver===ver&&c.html)return c.html;
+        return db.ref(NODE+'/html').once('value').then(function(h){
+          var html=h.val()||'';
+          return sha(html).then(function(x){if(x!==ver)throw{code:'broken'};return putCopy({ver:ver,html:html}).then(function(){return html;});});
+        });
+      });
+    }).then(function(html){clearTimeout(slow);return open_(html);}).catch(function(e){
+      clearTimeout(slow);booting=false;var c=String((e&&e.code)||e);
+      if(/permission/i.test(c)){firebase.auth().signOut().then(function(){askLogin('使う権限を確かめられませんでした。もう一度ログインしてください。');});return;}
+      say('アプリを開けませんでした。');fail('通信を確かめて、もう一度読み込んでください。続くときは委員会へ知らせてください。（'+c+'）');retry(true);
+    });
+  }
+  function open_(html){
+    // 部品（Firebase・Googleログイン）はこのページで読み込み済みなので、二重に読まない
+    html=html.replace(/<script\b[^>]*\bsrc="https:\/\/(?:www\.gstatic\.com\/firebasejs|accounts\.google\.com\/gsi)\/[^"]*"[^>]*><\/script>/g,'');
+    window.onGsiLoad=null;
+    return firebase.app().delete().then(function(){document.open();document.write(html);document.close();});
+  }
+
+  var decided=false;
+  function decide(u){if(decided)return;decided=true;if(okUser(u))boot();else askLogin('');}
+  try{firebase.auth().onAuthStateChanged(decide,function(){decide(null);});}catch(e){decide(null);}
+  setTimeout(function(){decide(null);},8000);
+})();
+</script>
+</body>
+</html>
